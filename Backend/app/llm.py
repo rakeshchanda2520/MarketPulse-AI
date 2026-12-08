@@ -6,8 +6,8 @@ Two adapters cover everything: Ollama, and any OpenAI-compatible endpoint (OpenR
 import json
 import re
 import time
+from dataclasses import dataclass
 from functools import lru_cache
-from urllib.parse import urlparse
 
 import httpx
 import yaml
@@ -56,32 +56,18 @@ def decrypt(token: str) -> str:
         raise LLMError("Stored API key cannot be decrypted (secret key changed). Re-enter it in Settings.") from None
 
 
-def key_hint(p: LLMProvider) -> str | None:
-    return f"••••{decrypt(p.api_key_enc)[-4:]}" if p.api_key_enc else None
 
-
-def check_base_url(url: str) -> str:
-    # ponytail: local single-user app trusts its owner's URL; add a host allowlist before any public deployment.
-    parsed = urlparse(url.strip())
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise LLMError("Base URL must be an http(s) URL")
-    return url.strip().rstrip("/")
-
-
-def provider_dict(p: LLMProvider) -> dict:
-    try:
-        hint = key_hint(p)
-    except LLMError:
-        hint = "(unreadable)"
-    return {"id": p.id, "name": p.name, "preset": p.preset, "type": p.type, "base_url": p.base_url, "key_hint": hint}
+def api_key(p: LLMProvider) -> str | None:
+    """A visitor's own key travels on the provider object for one request only; the default key is stored encrypted."""
+    return getattr(p, "plain_key", None) or (decrypt(p.api_key_enc) if p.api_key_enc else None)
 
 
 def redact(message: str, p: LLMProvider) -> str:
-    if p.api_key_enc:
-        try:
-            message = message.replace(decrypt(p.api_key_enc), "••••")
-        except LLMError:
-            pass
+    try:
+        if key := api_key(p):
+            message = message.replace(key, "••••")
+    except LLMError:
+        pass
     return message[:500]
 
 
@@ -92,7 +78,7 @@ def build(p: LLMProvider, model: str, json_schema: dict | None = None, temperatu
         # ponytail: 4k context keeps a small model inside 8 GB RAM; raise num_ctx on bigger machines
         return ChatOllama(model=model, base_url=p.base_url, temperature=temperature, format=json_schema,
                           num_ctx=4096, keep_alive="10m")
-    return ChatOpenAI(model=model, base_url=p.base_url, api_key=decrypt(p.api_key_enc) if p.api_key_enc else "none",
+    return ChatOpenAI(model=model, base_url=p.base_url, api_key=api_key(p) or "none",
                       temperature=temperature, timeout=120, max_retries=2,
                       default_headers=PRESETS.get(p.preset, {}).get("headers"))
 
@@ -108,7 +94,7 @@ def list_models(p: LLMProvider) -> list[dict]:
             models = [{"id": m["name"], "name": m["name"], "free": True} for m in r.json().get("models", [])
                       if "embed" not in m["name"]]
         else:
-            headers = {"Authorization": f"Bearer {decrypt(p.api_key_enc)}"} if p.api_key_enc else {}
+            headers = {"Authorization": f"Bearer {key}"} if (key := api_key(p)) else {}
             r = httpx.get(f"{p.base_url}/models", headers=headers, timeout=20)
             r.raise_for_status()
             models = [{"id": m["id"], "name": m.get("name") or m["id"], "context": m.get("context_length"),
@@ -123,12 +109,55 @@ def list_models(p: LLMProvider) -> list[dict]:
 
 # ---------- selection ----------
 
-def resolve(db: Session, task: str) -> tuple[LLMProvider, str]:
+@dataclass
+class Choice:
+    """A visitor's AI choice, sent with each AI request from their browser and never stored."""
+    model: str | None = None        # a model on the shared provider (free models only), or any model with own key
+    api_key: str | None = None      # the visitor's own OpenRouter key
+
+    @property
+    def own_key(self) -> bool:
+        return bool(self.api_key)
+
+
+def is_free(model: str) -> bool:
+    """Free on OpenRouter: the ':free' variants, the free router, or a zero price in the (cached) model list."""
+    if model.endswith(":free") or model == "openrouter/free":
+        return True
+    cached = _model_cache.get(-1)
+    return bool(cached) and any(m["id"] == model and m["free"] for m in cached[1])
+
+
+def shared(db: Session, task: str = "default") -> tuple[LLMProvider, str]:
+    """The site's own provider and model, configured once (env LLM_* on first start, or the database)."""
     for scope in (task, "default"):
         s = db.get(LLMSetting, scope)
         if s and (p := db.get(LLMProvider, s.provider_id)):
             return p, s.model
-    raise LLMError("No LLM is configured. Add a provider and pick a model in Settings.")
+    raise LLMError("No shared AI model is configured on this server. Add your own OpenRouter key in Settings.")
+
+
+def resolve(db: Session, task: str, choice: Choice | None = None) -> tuple[LLMProvider, str]:
+    if choice and choice.api_key:
+        p = LLMProvider(name="Your OpenRouter key", preset="openrouter", type="openai_compat",
+                        base_url=PRESETS["openrouter"]["base_url"])
+        p.plain_key = choice.api_key
+        return p, choice.model or "openrouter/free"
+    p, model = shared(db, task)
+    if choice and choice.model and choice.model != model:
+        # The shared key is the site owner's: only free models, so nobody can run up a bill on it.
+        if p.preset == "openrouter" and not is_free(choice.model):
+            raise LLMError("With the shared key only free (★) models can be used. Add your own OpenRouter key "
+                           "in Settings to use any model.")
+        model = choice.model
+    return p, model
+
+
+def openrouter_models() -> list[dict]:
+    """OpenRouter's public model list (no key needed), cached for 10 minutes."""
+    p = LLMProvider(id=-1, name="OpenRouter", preset="openrouter", type="openai_compat",
+                    base_url=PRESETS["openrouter"]["base_url"])
+    return list_models(p)
 
 
 def seed(db: Session) -> None:
@@ -172,9 +201,10 @@ def extract_json(text: str) -> dict:
     return json.loads(text[start:end + 1])
 
 
-def structured(db: Session, task: str, schema: type[BaseModel], system: str, user: str) -> tuple[BaseModel, dict]:
+def structured(db: Session, task: str, schema: type[BaseModel], system: str, user: str,
+               choice: Choice | None = None) -> tuple[BaseModel, dict]:
     """Ask for JSON matching `schema`; validate; one corrective retry. Works without native tool/JSON support."""
-    p, model = resolve(db, task)
+    p, model = resolve(db, task, choice)
     json_schema = schema.model_json_schema()
     llm = build(p, model, json_schema=json_schema if p.type == "ollama" else None)
     messages = [SystemMessage(f"{system}\n\nReply with ONLY one JSON object that matches this JSON schema:\n"
@@ -194,8 +224,8 @@ def structured(db: Session, task: str, schema: type[BaseModel], system: str, use
     raise LLMError(f"{model} did not return valid JSON: {error}")
 
 
-def stream_text(db: Session, task: str, system: str, user: str):
-    p, model = resolve(db, task)
+def stream_text(db: Session, task: str, system: str, user: str, choice: Choice | None = None):
+    p, model = resolve(db, task, choice)
     llm = build(p, model, temperature=0.2)
     try:
         for chunk in llm.stream([SystemMessage(system), HumanMessage(user)]):

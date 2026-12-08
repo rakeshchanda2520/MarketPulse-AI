@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { CompareChart, IntradayChart, PriceChart, seriesColor } from "@/components/charts";
-import { Badge, Button, Card, Delta, ErrorBox, inputCls, Loading, Stat, useAdmin, useApi } from "@/components/ui";
+import { Badge, Button, Card, Delta, ErrorBox, inputCls, Loading, Stat, useApi } from "@/components/ui";
 import { api, num, when, type EventHistory, type LivePoint, type Profile, type WatchRow } from "@/lib/api";
 
 type Comparison = Record<string, { series: { time: string; value: number }[]; return: number; max_drawdown: number }>;
@@ -48,13 +48,11 @@ function Compare({ symbol }: { symbol: string }) {
 }
 
 function WatchButton({ symbol }: { symbol: string }) {
-  const { admin } = useAdmin();
   const list = useApi<{ items: WatchRow[] }>("/api/v1/watchlist");
   const watching = list.data?.items.some((w) => w.symbol === symbol);
   const toggle = () => (watching
     ? api.del(`/api/v1/watchlist/${encodeURIComponent(symbol)}`)
     : api.post("/api/v1/watchlist", { symbol })).then(list.reload);
-  if (!admin) return null;
   return <Button kind={watching ? "primary" : "ghost"} onClick={toggle}>{watching ? "★ Watching" : "☆ Watch & alert"}</Button>;
 }
 

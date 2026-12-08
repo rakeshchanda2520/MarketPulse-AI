@@ -1,14 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Button, Card, Delta, ErrorBox, inputCls, Loading, useAdmin, useApi } from "@/components/ui";
+import { Badge, Button, Card, Delta, ErrorBox, inputCls, Loading, useApi } from "@/components/ui";
 import { api, num, when, type AlertChannel, type AlertLogItem, type AppSettings, type WatchRow } from "@/lib/api";
 
 export default function WatchlistPage() {
-  const { admin } = useAdmin();
   const list = useApi<{ date: string | null; items: WatchRow[] }>("/api/v1/watchlist");
-  const channels = useApi<AlertChannel[]>(admin ? "/api/v1/alerts/channels" : null);
-  const log = useApi<AlertLogItem[]>(admin ? "/api/v1/alerts/log" : null);
+  const channels = useApi<AlertChannel[]>("/api/v1/alerts/channels");
+  const log = useApi<AlertLogItem[]>("/api/v1/alerts/log");
   const app = useApi<AppSettings>("/api/v1/settings/app");
   const [symbol, setSymbol] = useState("");
   const [error, setError] = useState("");
@@ -29,17 +28,17 @@ export default function WatchlistPage() {
         <h1 className="text-2xl font-semibold">Watchlist and alerts</h1>
         <p className="text-sm text-slate-500">
           Get a Telegram or email alert when a stock you follow makes an abnormal move, files something important with NSE,
-          or crosses your intraday threshold.
+          or crosses your intraday threshold. Your watchlist is private to this browser.
         </p>
       </div>
 
-      {admin && active.length === 0 && (
+      {active.length === 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           No alert channel yet. <Link href="/settings#alerts" className="font-medium underline">Add Telegram or email in Settings</Link> to receive alerts.
         </p>
       )}
 
-      <Card title={`Watching ${list.data?.items.length ?? 0} stocks`} action={admin &&
+      <Card title={`Watching ${list.data?.items.length ?? 0} stocks`} action={
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input className={inputCls} placeholder="Add symbol, e.g. RELIANCE" value={symbol} maxLength={32}
             onChange={(e) => setSymbol(e.target.value)} aria-label="Symbol to watch" />
@@ -63,7 +62,7 @@ export default function WatchlistPage() {
                   <td className="text-right"><Delta value={w.ret} /></td>
                   <td className="text-right">{w.live ? <><Delta value={w.live.ret} /> <span className="text-xs text-slate-400">{when(w.live.time)}</span></> : <span className="text-xs text-slate-400">market closed</span>}</td>
                   <td>{w.mover ? <Link href={`/movers/${w.mover.id}`}><Badge tone="moderate">abnormal move · z {w.mover.z.toFixed(1)}</Badge></Link> : <span className="text-xs text-slate-400">normal</span>}</td>
-                  <td className="text-right">{admin && <button onClick={() => remove(w.symbol)} className="text-xs text-slate-500 hover:text-rose-600" aria-label={`Remove ${w.symbol}`}>Remove</button>}</td>
+                  <td className="text-right"><button onClick={() => remove(w.symbol)} className="text-xs text-slate-500 hover:text-rose-600" aria-label={`Remove ${w.symbol}`}>Remove</button></td>
                 </tr>
               ))}
             </tbody>
@@ -71,7 +70,7 @@ export default function WatchlistPage() {
         )}
       </Card>
 
-      {admin && <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card title="What triggers an alert">
           <ul className="space-y-2 text-sm">
             <li><b>Abnormal move</b>: after the evening end-of-day run, with the top evidence and a link to the full explanation.</li>
@@ -100,7 +99,7 @@ export default function WatchlistPage() {
             </ul>
           )}
         </Card>
-      </div>}
+      </div>
     </div>
   );
 }

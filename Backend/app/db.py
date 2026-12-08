@@ -170,7 +170,9 @@ class IntradaySnapshot(Base):
 
 
 class WatchItem(Base):
+    """Each browser has its own private watchlist (client_id is an anonymous random ID kept in the browser)."""
     __tablename__ = "watchlist"
+    client_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -178,6 +180,7 @@ class WatchItem(Base):
 class AlertChannel(Base):
     __tablename__ = "alert_channels"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id: Mapped[str] = mapped_column(String(36), index=True)
     kind: Mapped[str] = mapped_column(String(20))               # telegram | email
     label: Mapped[str] = mapped_column(String(100))
     config_enc: Mapped[str] = mapped_column(Text)               # Fernet-encrypted JSON (tokens, SMTP password)
@@ -216,6 +219,11 @@ def set_setting(session: Session, key: str, value) -> None:
 
 def init_db() -> None:
     # ponytail: create_all instead of Alembic; add migrations once the schema must change with live data
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("watchlist")} if inspect(engine).has_table("watchlist") else set()
+    if cols and "client_id" not in cols:              # one-off: watchlists became private per browser
+        with engine.begin() as conn:
+            conn.execute(text("DROP TABLE IF EXISTS alert_log, alert_channels, watchlist"))
     Base.metadata.create_all(engine)
 
 

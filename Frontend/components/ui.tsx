@@ -150,11 +150,5 @@ export function StockList({ rows, header, picked, onPick }: {
   );
 }
 
-/** Whether this browser may change settings (always true locally, where no admin token is configured). */
-export function useAdmin() {
-  const check = useApi<{ protected: boolean; admin: boolean }>("/api/v1/admin/check");
-  return { admin: check.data?.admin ?? false, protected: check.data?.protected ?? false, reload: check.reload };
-}
-
 export const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200";

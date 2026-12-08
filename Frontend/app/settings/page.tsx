@@ -1,138 +1,96 @@
 "use client";
-import { useMemo, useState } from "react";
-import { Badge, Button, Card, ErrorBox, inputCls, Loading, useAdmin, useApi } from "@/components/ui";
-import { API, adminToken, api, type AlertChannel, type Job, type LLMSetting, type Model, type Preset, type Provider } from "@/lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { Badge, Button, Card, ErrorBox, inputCls, Loading, useApi } from "@/components/ui";
+import { aiChoice, API, api, type AlertChannel, type LLMOptions } from "@/lib/api";
 
-const TASKS = [
-  { scope: "default", label: "Default", hint: "Used whenever a task has no model of its own" },
-  { scope: "relevance", label: "News relevance", hint: "Short classification; a small or local model is fine" },
-  { scope: "draft", label: "Explanations", hint: "Cited move explanations; benefits from a stronger model" },
-  { scope: "chat", label: "Research chat", hint: "" },
-  { scope: "brief", label: "Daily brief", hint: "" },
-];
+type TestResult = { ok: boolean; json: boolean; latency_ms: number; model: string; own_key: boolean; error?: string };
 
-function AddProvider({ presets, onAdded }: { presets: Preset[]; onAdded: () => void }) {
-  const [presetId, setPresetId] = useState("openrouter");
-  const preset = presets.find((p) => p.id === presetId);
-  const [name, setName] = useState("");
-  const [baseUrl, setBaseUrl] = useState("");
+/** Each visitor picks their own AI. Shared key: free (★) models only, rate-limited. Own key: any model. */
+function YourAI() {
+  const opts = useApi<LLMOptions>("/api/v1/llm/options");
+  const [mode, setMode] = useState<"shared" | "own">("shared");
   const [key, setKey] = useState("");
-  const [error, setError] = useState("");
+  const [model, setModel] = useState("");
+  const [filter, setFilter] = useState("");
+  const [saved, setSaved] = useState("");
+  const [test, setTest] = useState<TestResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  const submit = async () => {
+  useEffect(() => {                        // load this browser's saved choice
+    const c = aiChoice.get();
+    setMode(c.key ? "own" : "shared");     // eslint-disable-line react-hooks/set-state-in-effect
+    setKey(c.key ?? "");
+    setModel(c.model ?? "");
+  }, []);
+
+  const shared = opts.data?.default;
+  const sharedIsOpenRouter = shared?.openrouter ?? true;
+  const models = useMemo(() => (opts.data?.models ?? [])
+    .filter((m) => (mode === "own" || !sharedIsOpenRouter || m.free) && m.id.toLowerCase().includes(filter.toLowerCase()))
+    .slice(0, 300), [opts.data, mode, filter, sharedIsOpenRouter]);
+
+  const save = () => {
+    if (mode === "own" && !key.trim().startsWith("sk-")) return setError("Paste an OpenRouter key (it starts with sk-).");
+    aiChoice.set(mode === "own" ? { key: key.trim(), model: model || undefined } : { model: model || undefined });
+    setError(""); setSaved("Saved in this browser."); setTest(null);
+  };
+  const runTest = async () => {
+    save();
     setBusy(true); setError("");
-    try {
-      await api.post("/api/v1/llm/providers", {
-        name: name.trim() || preset?.name, preset: presetId, base_url: baseUrl.trim() || null, api_key: key.trim() || null,
-      });
-      setName(""); setKey(""); setBaseUrl(""); onAdded();
-    } catch (e) { setError((e as Error).message); }
+    try { setTest(await api.ai<TestResult>("/api/v1/llm/test")); }
+    catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   };
 
   return (
-    <Card title="Add a provider">
-      <form className="grid gap-3 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <label className="text-sm">Type
-          <select className={inputCls} value={presetId} onChange={(e) => { setPresetId(e.target.value); setBaseUrl(""); }}>
-            {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        <label className="text-sm">Display name
-          <input className={inputCls} placeholder={preset?.name} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
-        </label>
-        <label className="text-sm">Base URL
-          <input className={inputCls} placeholder={preset?.base_url || "https://host/v1"} value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)} required={presetId === "custom"} />
-        </label>
-        <label className="text-sm">API key {preset && !preset.needs_key && <span className="text-slate-400">(optional)</span>}
-          <input className={inputCls} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)}
-            required={preset?.needs_key} placeholder={preset?.needs_key ? "Paste your key" : "Not needed"} />
-        </label>
-        <div className="flex items-center gap-3 md:col-span-2">
-          <Button type="submit" disabled={busy}>{busy ? "Adding…" : "Add provider"}</Button>
-          {preset?.docs && <a className="text-sm text-slate-500 underline" href={preset.docs} target="_blank" rel="noreferrer">Model list ↗</a>}
-          <span className="text-xs text-slate-500">Keys are encrypted on your machine and never shown again.</span>
-        </div>
-        {error && <div className="md:col-span-2"><ErrorBox message={error} /></div>}
-      </form>
-    </Card>
-  );
-}
-
-function ProviderCard({ p, settings, onChange }: { p: Provider; settings: LLMSetting[]; onChange: () => void }) {
-  const [open, setOpen] = useState(false);
-  const models = useApi<Model[]>(open ? `/api/v1/llm/providers/${p.id}/models` : null);
-  const [filter, setFilter] = useState("");
-  const [freeOnly, setFreeOnly] = useState(p.preset === "openrouter");
-  const used = settings.filter((s) => s.provider_id === p.id);
-  const [model, setModel] = useState(used[0]?.model ?? "");
-  const [scope, setScope] = useState("default");
-  const [test, setTest] = useState<{ ok: boolean; json: boolean; latency_ms: number; error?: string } | null>(null);
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  const [newKey, setNewKey] = useState("");
-
-  const visible = useMemo(() => (models.data ?? [])
-    .filter((m) => (!freeOnly || m.free) && m.id.toLowerCase().includes(filter.toLowerCase())).slice(0, 200),
-  [models.data, filter, freeOnly]);
-
-  const act = async (label: string, fn: () => Promise<unknown>) => {
-    setBusy(label); setError("");
-    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
-  };
-
-  return (
-    <Card title={<span className="normal-case tracking-normal text-slate-900">{p.name}</span>}
-      action={<span className="flex gap-1">{used.map((s) => <Badge key={s.scope} tone="strong">{s.scope}: {s.model}</Badge>)}</span>}>
-      <p className="text-xs text-slate-500">{p.type === "ollama" ? "Local Ollama" : "OpenAI-compatible"} · {p.base_url} · key {p.key_hint ?? "none"}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button kind="ghost" onClick={() => setOpen(!open)}>{open ? "Hide models" : "Choose model"}</Button>
-        <Button kind="danger" disabled={!!busy} onClick={() => confirm(`Remove ${p.name}?`) && act("del", async () => { await api.del(`/api/v1/llm/providers/${p.id}`); onChange(); })}>Remove</Button>
+    <Card title="Your AI">
+      <div className="grid gap-3 md:grid-cols-2">
+        {([["shared", "Use MarketPulse's free AI", `Shared key, free (★) models only, limited to 5 explanations and 15 chat messages an hour.${shared ? ` Default: ${shared.model}` : ""}`],
+           ["own", "Use my own OpenRouter key", "Any model, no limits, billed to your OpenRouter account. Your key stays in this browser and is sent only with your AI requests; the server never stores it."]] as const)
+          .map(([value, title, hint]) => (
+            <label key={value} className={`cursor-pointer rounded-xl border p-3 text-sm ${mode === value ? "border-slate-900 bg-slate-50" : "border-slate-200"}`}>
+              <input type="radio" name="mode" className="mr-2" checked={mode === value} onChange={() => { setMode(value); setSaved(""); }} />
+              <b>{title}</b>
+              <p className="mt-1 text-xs text-slate-500">{hint}</p>
+            </label>
+          ))}
       </div>
-      {open && (
-        <div className="mt-4 space-y-3">
-          {models.loading && <Loading label="Fetching models from the provider…" />}
-          {models.error && <ErrorBox message={models.error} />}
-          {models.data && (
-            <>
-              <div className="flex gap-2">
-                <input className={inputCls} placeholder={`Filter ${models.data.length} models…`} value={filter} onChange={(e) => setFilter(e.target.value)} />
-                {p.type !== "ollama" && (
-                  <label className="flex items-center gap-1 whitespace-nowrap text-sm">
-                    <input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} /> Free only
-                  </label>
-                )}
-              </div>
-              <select className={inputCls} size={Math.min(8, Math.max(visible.length, 2))} value={model} onChange={(e) => { setModel(e.target.value); setTest(null); }} aria-label="Models">
-                {visible.map((m) => <option key={m.id} value={m.id}>{m.free ? "★ " : ""}{m.id}{m.context ? ` · ${Math.round(m.context / 1000)}k ctx` : ""}</option>)}
-              </select>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button kind="ghost" disabled={!model || !!busy} onClick={() => act("test", async () =>
-                  setTest(await api.post(`/api/v1/llm/providers/${p.id}/test`, { model })))}>{busy === "test" ? "Testing…" : "Test"}</Button>
-                <select className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Use for">
-                  {TASKS.map((t) => <option key={t.scope} value={t.scope}>Use for: {t.label}</option>)}
-                </select>
-                <Button disabled={!model || !!busy} onClick={() => act("use", async () => {
-                  await api.put("/api/v1/llm/settings", { scope, provider_id: p.id, model }); onChange();
-                })}>Save</Button>
-              </div>
-              {test && (test.ok
-                ? <p className="text-sm text-emerald-700">Connected in {test.latency_ms} ms · {test.json ? "returns valid JSON" : "JSON output unreliable, so explanations may fall back to rule-based reports"}</p>
-                : <ErrorBox message={test.error ?? "Test failed"} />)}
-            </>
-          )}
+
+      {mode === "own" && (
+        <label className="mt-3 block text-sm">OpenRouter API key
+          <input className={inputCls} type="password" autoComplete="off" placeholder="sk-or-v1-…" value={key}
+            onChange={(e) => { setKey(e.target.value); setSaved(""); }} />
+          <span className="text-xs text-slate-500">Get one free at <a className="underline" href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>.</span>
+        </label>
+      )}
+
+      <div className="mt-3">
+        <div className="mb-1 flex items-center justify-between text-sm">
+          <span>Model {mode === "shared" && sharedIsOpenRouter && <span className="text-slate-500">(free models)</span>}</span>
+          <span className="text-xs text-slate-500">{model ? <>Selected: <span className="font-mono">{model}</span></> : "Using the default"}</span>
         </div>
-      )}
-      {p.type !== "ollama" && (
-        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); act("key", async () => {
-          await api.patch(`/api/v1/llm/providers/${p.id}`, { api_key: newKey }); setNewKey(""); onChange(); }); }}>
-          <input className={inputCls} type="password" autoComplete="off" placeholder="Replace API key" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
-          <Button kind="ghost" type="submit" disabled={!newKey || !!busy}>Update key</Button>
-        </form>
-      )}
-      {error && <div className="mt-3"><ErrorBox message={error} /></div>}
+        {opts.loading && !opts.data ? <Loading label="Loading models…" /> : (
+          <>
+            <input className={inputCls} placeholder={`Filter ${models.length} models…`} value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <select className={`${inputCls} mt-2`} size={7} value={model} onChange={(e) => { setModel(e.target.value); setSaved(""); }} aria-label="Models">
+              <option value="">Default{shared ? ` (${shared.model})` : ""}</option>
+              {models.map((m) => <option key={m.id} value={m.id}>{m.free ? "★ " : ""}{m.id}{m.context ? ` · ${Math.round(m.context / 1000)}k` : ""}</option>)}
+            </select>
+          </>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button onClick={save}>Save</Button>
+        <Button kind="ghost" onClick={runTest} disabled={busy}>{busy ? "Testing…" : "Save & test"}</Button>
+        {mode === "own" && key && <Button kind="danger" onClick={() => { setKey(""); setMode("shared"); aiChoice.set({ model: undefined }); setSaved("Key removed from this browser."); }}>Forget my key</Button>}
+        {saved && <span className="text-sm text-emerald-700">{saved}</span>}
+      </div>
+      {test && (test.ok
+        ? <p className="mt-2 text-sm text-emerald-700">{test.model} answered in {test.latency_ms} ms{test.json ? "" : " (its JSON output is unreliable, so explanations may fall back to rule-based reports)"}.</p>
+        : <div className="mt-2"><ErrorBox message={test.error ?? "Test failed"} /></div>)}
+      {error && <div className="mt-2"><ErrorBox message={error} /></div>}
     </Card>
   );
 }
@@ -160,7 +118,7 @@ function Alerts() {
   };
 
   return (
-    <Card title={<span id="alerts">Alert channels</span>}>
+    <Card title={<span id="alerts">Your alert channels</span>}>
       <ul className="mb-4 divide-y divide-slate-100 text-sm">
         {channels.data?.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
@@ -207,105 +165,16 @@ function McpInfo() {
   );
 }
 
-function DataJobs() {
-  const jobs = useApi<Job[]>("/api/v1/jobs");
-  const start = (name: string) => api.post(`/api/v1/jobs/${name}`).then(() => setTimeout(jobs.reload, 1000));
-  return (
-    <Card title="Data jobs" action={<Button kind="ghost" onClick={jobs.reload}>Refresh</Button>}>
-      <p className="mb-3 text-sm text-slate-600">These also run automatically: news every 5 minutes, end-of-day on weekdays from 18:10 IST.</p>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Button kind="ghost" onClick={() => start("eod")}>Fetch end-of-day now</Button>
-        <Button kind="ghost" onClick={() => start("news")}>Fetch news now</Button>
-        <Button kind="ghost" onClick={() => start("movers")}>Re-detect movers</Button>
-        <Button kind="ghost" onClick={() => start("backfill")}>Load full history (BACKFILL_MONTHS)</Button>
-        <Button kind="ghost" onClick={() => start("history")}>Compute historical movers</Button>
-        <Button kind="ghost" onClick={() => start("explain")}>Explain today&apos;s movers</Button>
-      </div>
-      <ul className="divide-y divide-slate-100 text-sm">
-        {jobs.data?.map((j) => (
-          <li key={j.id} className="flex items-start gap-2 py-1.5">
-            <Badge tone={j.ok ? "strong" : j.ok === false ? undefined : "moderate"}>{j.ok ? "ok" : j.ok === false ? "failed" : "running"}</Badge>
-            <span className="w-16 font-medium">{j.job}</span>
-            <span className="w-36 text-slate-500">{new Date(j.started_at).toLocaleString()}</span>
-            <span className="flex-1 truncate text-xs text-slate-500" title={j.detail ?? ""}>{j.detail}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-function AdminAccess({ onChange }: { onChange: () => void }) {
-  const { admin, protected: isProtected, reload } = useAdmin();
-  const [value, setValue] = useState("");
-  if (!isProtected) return null;                       // local install: no token configured, everything is open
-  const save = (v: string) => { adminToken.set(v.trim()); setValue(""); reload(); onChange(); };
-  return (
-    <Card title="Admin access">
-      {admin ? (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Badge tone="strong">Admin</Badge> This browser can change settings, the watchlist, alerts and jobs.
-          <Button kind="ghost" onClick={() => save("")}>Sign out</Button>
-        </div>
-      ) : (
-        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); save(value); }}>
-          <p className="w-full text-sm text-slate-600">This is a public demo: everything is read-only. The owner can paste the
-            ADMIN_TOKEN here (stored only in this browser).</p>
-          <input className={`${inputCls} max-w-md`} type="password" autoComplete="off" placeholder="Admin token"
-            value={value} onChange={(e) => setValue(e.target.value)} aria-label="Admin token" />
-          <Button type="submit" disabled={!value.trim()}>Unlock</Button>
-        </form>
-      )}
-    </Card>
-  );
-}
-
 export default function SettingsPage() {
-  const { admin } = useAdmin();
-  const presets = useApi<Preset[]>("/api/v1/llm/presets");
-  const providers = useApi<Provider[]>("/api/v1/llm/providers");
-  const settings = useApi<LLMSetting[]>("/api/v1/llm/settings");
-  const refresh = () => { providers.reload(); settings.reload(); };
-
-  const clearTask = (scope: string) => api.del(`/api/v1/llm/settings/${scope}`).then(settings.reload);
-
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-sm text-slate-500">Plug in any LLM: local Ollama, OpenRouter, or any OpenAI-compatible endpoint. Pick a model per task.</p>
+        <p className="text-sm text-slate-500">Everything here belongs to this browser only: your AI choice, your alert channels and your watchlist.</p>
       </div>
-      {(presets.error || providers.error) && <ErrorBox message={presets.error ?? providers.error ?? ""} />}
-      <AdminAccess onChange={refresh} />
-
-      <Card title="Which model does what">
-        <table className="w-full text-sm">
-          <tbody>
-            {TASKS.map((t) => {
-              const s = settings.data?.find((x) => x.scope === t.scope);
-              return (
-                <tr key={t.scope} className="border-t border-slate-100">
-                  <td className="py-2 font-medium">{t.label}<div className="text-xs font-normal text-slate-500">{t.hint}</div></td>
-                  <td>{s ? <>{s.provider} · <span className="font-mono text-xs">{s.model}</span></> : <span className="text-slate-400">{t.scope === "default" ? "Not set: choose a model below" : "Uses default"}</span>}</td>
-                  <td className="text-right">{admin && s && t.scope !== "default" && <Button kind="ghost" onClick={() => clearTask(t.scope)}>Use default</Button>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
-
-      {admin && (
-        <>
-          <div className="grid gap-4 lg:grid-cols-2">
-            {providers.data?.map((p) => <ProviderCard key={p.id} p={p} settings={settings.data ?? []} onChange={refresh} />)}
-          </div>
-          {presets.data && <AddProvider presets={presets.data} onAdded={refresh} />}
-          <Alerts />
-        </>
-      )}
+      <YourAI />
+      <Alerts />
       <McpInfo />
-      {admin && <DataJobs />}
     </div>
   );
 }

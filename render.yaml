@@ -19,8 +19,6 @@ services:
         sync: false
       - key: FRONTEND_ORIGIN         # your Vercel URL, e.g. https://marketpulse-ai.vercel.app
         sync: false
-      - key: ADMIN_TOKEN             # unlocks settings in the UI; Render generates a strong value
-        generateValue: true
       - key: JOBS_TOKEN              # the external cron sends this; Render generates it
         generateValue: true
       - key: SCHEDULER_ENABLED       # the free plan sleeps, so jobs come from the external cron instead

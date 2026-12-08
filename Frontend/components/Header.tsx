@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, type LLMSetting, type Model, type Provider } from "@/lib/api";
-import { inputCls, useAdmin, useApi } from "./ui";
+import { aiChoice, api, type AiChoice, type LLMOptions } from "@/lib/api";
+import { inputCls, useApi } from "./ui";
 
 const NAV = [
   { href: "/", label: "Overview" },
@@ -47,44 +47,24 @@ function StockSearch() {
 }
 
 /** Quick switch of the default LLM: pick a configured provider (Ollama, OpenRouter, ...) and one of its models. */
-function ModelSwitcher() {
-  const { admin } = useAdmin();
-  if (!admin) return null;
-  return <ModelPicker />;
-}
-
-function ModelPicker() {
-  const providers = useApi<Provider[]>("/api/v1/llm/providers");
-  const settings = useApi<LLMSetting[]>("/api/v1/llm/settings");
-  const current = settings.data?.find((s) => s.scope === "default");
-  const [providerId, setProviderId] = useState<number | null>(null);
-  const pid = providerId ?? current?.provider_id ?? null;
-  const models = useApi<Model[]>(pid ? `/api/v1/llm/providers/${pid}/models` : null);
-  const [error, setError] = useState("");
-
-  const choose = async (model: string) => {
-    if (!pid || !model) return;
-    try {
-      await api.put("/api/v1/llm/settings", { scope: "default", provider_id: pid, model });
-      setError("");
-      settings.reload();
-    } catch (e) { setError((e as Error).message); }
-  };
-
-  if (!providers.data?.length) return null;
+/** Shows which AI this browser uses; click to change it in Settings. */
+function AiBadge() {
+  const [choice, setChoice] = useState<AiChoice>({});
+  const opts = useApi<LLMOptions>("/api/v1/llm/options");
+  useEffect(() => {
+    const read = () => setChoice(aiChoice.get());
+    read();
+    window.addEventListener("marketpulse-ai", read);
+    return () => window.removeEventListener("marketpulse-ai", read);
+  }, []);
+  const model = choice.model ?? opts.data?.default?.model ?? "not set";
   return (
-    <div className="flex items-center gap-1 text-xs" title={error || "Default model for explanations, chat and briefs"}>
-      <select aria-label="LLM provider" className="rounded-md border border-slate-300 bg-white px-1.5 py-1"
-        value={pid ?? ""} onChange={(e) => setProviderId(Number(e.target.value))}>
-        {!pid && <option value="">Choose LLM…</option>}
-        {providers.data.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
-      <select aria-label="Model" className="max-w-48 rounded-md border border-slate-300 bg-white px-1.5 py-1"
-        value={current?.provider_id === pid ? current?.model : ""} onChange={(e) => choose(e.target.value)}>
-        <option value="">{models.loading ? "Loading…" : models.error ? "Unavailable" : "Pick model"}</option>
-        {models.data?.map((m) => <option key={m.id} value={m.id}>{m.free ? "★ " : ""}{m.id}</option>)}
-      </select>
-    </div>
+    <Link href="/settings" title="Choose the AI model, or use your own OpenRouter key"
+      className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50">
+      <span className={`h-2 w-2 rounded-full ${choice.key ? "bg-emerald-500" : "bg-sky-500"}`} />
+      <span className="max-w-44 truncate font-mono">{model}</span>
+      <span className="text-slate-500">{choice.key ? "your key" : "shared"}</span>
+    </Link>
   );
 }
 
@@ -103,7 +83,7 @@ export default function Header() {
           ))}
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <ModelSwitcher />
+          <AiBadge />
           <StockSearch />
         </div>
       </div>

@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, num, when, type Job, type Live, type Overview } from "@/lib/api";
-import { Badge, Button, Card, Delta, ErrorBox, Loading, Markdown, Stat, StockList, useAdmin, useApi } from "@/components/ui";
+import { api, num, when, type Live, type Overview } from "@/lib/api";
+import { Badge, Button, Card, Delta, ErrorBox, Loading, Markdown, Stat, StockList, useApi } from "@/components/ui";
 
 type Brief = { date: string; markdown: string; narrative: string | null; model: string | null };
 
@@ -28,40 +28,24 @@ function LiveCard() {
   );
 }
 
-/** Shown until the first data load has finished. Starts the setup job and polls its status. */
-function SetupPanel({ onDone }: { onDone: () => void }) {
-  const jobs = useApi<Job[]>("/api/v1/jobs");
-  const running = jobs.data?.find((j) => j.job === "setup" && j.ok === null);
-  const failed = jobs.data?.find((j) => j.job === "setup" && j.ok === false);
-  const { reload } = jobs;
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(reload, 5000);
-    return () => clearInterval(t);
-  }, [running, reload]);
-  useEffect(() => { if (jobs.data?.[0]?.job === "setup" && jobs.data[0].ok) onDone(); }, [jobs.data, onDone]);
-
+/** Shown on a fresh install, before the first data load. */
+function SetupPanel() {
   return (
     <Card title="Welcome">
-      <p className="mb-3 text-sm text-slate-600">
-        No market data yet. The first load pulls the Nifty 500 universe, 12 months of end-of-day history from NSE&apos;s
-        MCP server, today&apos;s news and filings, then detects abnormal moves. It takes about 10–15 minutes.
-      </p>
-      {running ? <Loading label={`Loading data… started ${new Date(running.started_at).toLocaleTimeString()}`} />
-        : <Button onClick={() => api.post("/api/v1/jobs/setup").then(() => setTimeout(reload, 800))}>Load market data</Button>}
-      {failed && !running && <div className="mt-3"><ErrorBox message={`Last attempt failed: ${failed.detail}`} /></div>}
+      <p className="text-sm text-slate-600">No market data yet. Load it once from the <code>Backend</code> folder
+        (about 10–15 minutes: Nifty 500 universe, history from NSE, news and filings, abnormal movers):</p>
+      <pre className="mt-3 rounded-lg bg-slate-900 p-3 text-sm text-emerald-300">uv run python -m app.ingest setup</pre>
     </Card>
   );
 }
 
 function BriefCard({ day }: { day: string }) {
-  const { admin } = useAdmin();
   const brief = useApi<Brief>(`/api/v1/market/brief?day=${day}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const generate = async () => {
     setBusy(true); setError("");
-    try { await api.post(`/api/v1/market/brief?day=${day}`); brief.reload(); }
+    try { await api.ai(`/api/v1/market/brief?day=${day}`); brief.reload(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -78,12 +62,12 @@ function BriefCard({ day }: { day: string }) {
           <p className="mt-2 text-xs text-slate-500">Checked against the data · {brief.data?.model}</p>
         </div>
       </div>
-      {admin && <button onClick={generate} disabled={busy} title="Rewrite the AI summary" aria-label="Rewrite the AI summary"
-        className="rounded-full px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 disabled:opacity-50">{busy ? "…" : "↻"}</button>}
+      <button onClick={generate} disabled={busy} title="Rewrite the AI summary" aria-label="Rewrite the AI summary"
+        className="rounded-full px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 disabled:opacity-50">{busy ? "…" : "↻"}</button>
     </div>
-  ) : admin ? (
+  ) : (
     <Button kind="ghost" onClick={generate} disabled={busy}>{busy ? "Writing…" : "✦ AI summary"}</Button>
-  ) : null;
+  );
   return (
     <Card title="Daily brief" action={action}>
       {error && <div className="mb-3"><ErrorBox message={error} /></div>}
@@ -104,7 +88,7 @@ export default function OverviewPage() {
 
   if (days.loading) return <Loading />;
   if (days.error) return <ErrorBox message={`Backend not reachable: ${days.error}. Is it running on port 8010?`} />;
-  if (!days.data?.length) return <SetupPanel onDone={days.reload} />;
+  if (!days.data?.length) return <SetupPanel />;
   if (ov.error) return <ErrorBox message={ov.error} />;
   if (!ov.data) return <Loading />;
 

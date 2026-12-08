@@ -14,8 +14,6 @@ class Settings(BaseSettings):
     app_secret_key: str = ""
     # Comma-separated list of allowed browser origins, e.g. "https://marketpulse.vercel.app,http://localhost:3010"
     frontend_origin: str = "http://localhost:3010"
-    # When set (production), settings, watchlist, alerts, jobs and unlimited AI use need header X-Admin-Token.
-    admin_token: str = ""
 
     # NSE MCP
     nse_bhavcopy_url: str = "https://mcp.nseindia.in/bhavcopy/cm/mcp"

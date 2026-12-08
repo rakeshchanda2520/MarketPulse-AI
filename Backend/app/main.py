@@ -1,7 +1,15 @@
-"""FastAPI app. Run: uv run uvicorn app.main:app --host 127.0.0.1 --port 8010"""
+"""FastAPI app. Run: uv run uvicorn app.main:app --host 127.0.0.1 --port 8010
+
+There are no accounts and no admin. Every browser is equal:
+  - X-Client-Id    an anonymous random ID kept in the browser; it scopes the private watchlist, alerts and settings.
+  - X-LLM-Model    the model the visitor picked (free models only on the site's shared key).
+  - X-LLM-Key      the visitor's own OpenRouter key, used for that one request and never stored or logged.
+Data jobs are started by the scheduler or by an external cron that sends JOBS_TOKEN.
+"""
 import hmac
 import json
 import logging
+import re
 import threading
 import time
 from collections import defaultdict, deque
@@ -17,10 +25,10 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from . import agents, alerts, analytics, ingest, insights, llm
-from .mcp_server import server as mcp
 from .config import settings
-from .db import (AlertChannel, Brief, Explanation, Instrument, IngestRun, LLMProvider, LLMSetting, MarketDay, Mover,
-                 NewsItem, SessionLocal, WatchItem, get_db, get_setting, init_db, set_setting)
+from .db import (AlertChannel, Brief, Explanation, Instrument, IngestRun, MarketDay, Mover, NewsItem, SessionLocal,
+                 WatchItem, get_db, get_setting, init_db, set_setting)
+from .mcp_server import server as mcp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("marketpulse")
@@ -28,6 +36,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 Symbol = Annotated[str, Path(pattern=r"^[A-Z0-9&\-]{1,32}$")]
 DB = Annotated[Session, Depends(get_db)]
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 @asynccontextmanager
@@ -47,37 +56,41 @@ async def lifespan(_: FastAPI):
 
 
 mcp_app = mcp.streamable_http_app(streamable_http_path="/", stateless_http=True, json_response=True)
-app = FastAPI(title="MarketPulse AI", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="MarketPulse AI", version="0.3.0", lifespan=lifespan)
 app.mount("/mcp", mcp_app)
 origins = {o.strip().rstrip("/") for o in settings.frontend_origin.split(",") if o.strip()}
 origins |= {o.replace("localhost", "127.0.0.1") for o in origins}
 app.add_middleware(CORSMiddleware, allow_origins=sorted(origins), allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-                   allow_headers=["Content-Type", "X-Admin-Token"])
+                   allow_headers=["Content-Type", "X-Client-Id", "X-LLM-Model", "X-LLM-Key"])
 
 
-# ---------- access control ----------
+# ---------- who is asking ----------
 
-def is_admin(request: Request) -> bool:
-    """No ADMIN_TOKEN configured (local use): everyone is admin. Otherwise the header must match."""
-    if not settings.admin_token:
-        return True
-    return hmac.compare_digest(request.headers.get("x-admin-token", ""), settings.admin_token)
-
-
-def require_admin(request: Request) -> None:
-    if not is_admin(request):
-        raise HTTPException(401, "Admin token required. Add it in Settings → Admin access.")
+def client_id(x_client_id: Annotated[str | None, Header()] = None) -> str:
+    """The browser's anonymous ID. It only scopes private data; it is not a login."""
+    if not x_client_id or not UUID.match(x_client_id):
+        raise HTTPException(400, "Missing browser ID. Reload the page.")
+    return x_client_id
 
 
+Client = Annotated[str, Depends(client_id)]
+
+
+def ai_choice(x_llm_model: Annotated[str | None, Header(max_length=200)] = None,
+              x_llm_key: Annotated[str | None, Header(max_length=300)] = None) -> llm.Choice:
+    return llm.Choice(model=(x_llm_model or "").strip() or None, api_key=(x_llm_key or "").strip() or None)
+
+
+AI = Annotated[llm.Choice, Depends(ai_choice)]
 _hits: dict[tuple[str, str], deque] = defaultdict(deque)
 
 
-def rate_limit(request: Request, bucket: str, limit: int, per_seconds: int) -> None:
-    """Public visitors share the owner's LLM key, so AI endpoints are limited per IP. Admin is exempt.
+def rate_limit(request: Request, choice: llm.Choice, bucket: str, limit: int, per_seconds: int) -> None:
+    """The shared key is the site owner's, so AI use on it is limited per IP. Visitors with their own key aren't.
 
     ponytail: in-memory, per process; fine for one free instance, use Redis if it ever runs on several.
     """
-    if is_admin(request):
+    if choice.own_key:
         return
     forwarded = request.headers.get("x-forwarded-for", "")
     ip = forwarded.split(",")[0].strip() or (request.client.host if request.client else "?")
@@ -85,7 +98,8 @@ def rate_limit(request: Request, bucket: str, limit: int, per_seconds: int) -> N
     while hits and hits[0] < now - per_seconds:
         hits.popleft()
     if len(hits) >= limit:
-        raise HTTPException(429, f"Limit reached ({limit} per {per_seconds // 60} min). Please try again later.")
+        raise HTTPException(429, f"Free limit reached ({limit} per {per_seconds // 60} min on the shared AI). "
+                                 "Add your own OpenRouter key in Settings for unlimited use.")
     hits.append(now)
 
 
@@ -100,8 +114,8 @@ def sse(events) -> StreamingResponse:
         try:
             for event, data in events:
                 yield f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
-        except Exception as e:  # keep the stream well-formed; details go to the log
-            log.exception("stream failed")
+        except Exception as e:  # keep the stream well-formed; details go to the log (never the user's key)
+            log.error("stream failed: %s", type(e).__name__)
             yield f"event: error\ndata: {json.dumps(str(e)[:400])}\n\n"
         yield "event: done\ndata: {}\n\n"
     return StreamingResponse(body(), media_type="text/event-stream",
@@ -121,22 +135,19 @@ def health(db: DB):
     last_runs = {job: {"ok": ok, "finished_at": fin} for job, ok, fin in db.execute(
         select(IngestRun.job, IngestRun.ok, IngestRun.finished_at)
         .distinct(IngestRun.job).order_by(IngestRun.job, IngestRun.started_at.desc())).all()}
-    default = db.get(LLMSetting, "default")
     return {"ok": True, "latest_eod": analytics.latest_day(db),
             "instruments": db.scalar(select(func.count()).select_from(Instrument).where(Instrument.in_universe)),
-            "news_items": db.scalar(select(func.count()).select_from(NewsItem)),
-            "llm_configured": bool(default), "jobs": last_runs}
+            "news_items": db.scalar(select(func.count()).select_from(NewsItem)), "jobs": last_runs}
 
 
 JobName = Literal["setup", "eod", "news", "movers", "universe", "backfill", "snapshot", "history", "explain"]
 
 
 @app.post("/api/v1/jobs/{name}", status_code=202)
-def start_job(request: Request, name: JobName, x_jobs_token: Annotated[str | None, Header()] = None,
+def start_job(name: JobName, x_jobs_token: Annotated[str | None, Header()] = None,
               token: Annotated[str | None, Query(max_length=200)] = None):
-    """Start a data job. With JOBS_TOKEN set (cloud), an external cron sends it; the admin may also start jobs."""
-    cron_ok = bool(settings.jobs_token) and hmac.compare_digest(x_jobs_token or token or "", settings.jobs_token)
-    if not cron_ok and (settings.jobs_token or settings.admin_token) and not is_admin(request):
+    """Start a data job. With JOBS_TOKEN set (cloud), only the external cron, which sends it, may do this."""
+    if settings.jobs_token and not hmac.compare_digest(x_jobs_token or token or "", settings.jobs_token):
         raise HTTPException(401, "Missing or wrong jobs token")
 
     def run():
@@ -146,13 +157,6 @@ def start_job(request: Request, name: JobName, x_jobs_token: Annotated[str | Non
             log.exception("job %s failed", name)
     threading.Thread(target=run, daemon=True, name=f"job-{name}").start()
     return {"started": name}
-
-
-@app.get("/api/v1/jobs", dependencies=[Depends(require_admin)])
-def jobs(db: DB):
-    rows = db.scalars(select(IngestRun).order_by(IngestRun.started_at.desc()).limit(20)).all()
-    return [{"id": r.id, "job": r.job, "started_at": r.started_at, "finished_at": r.finished_at, "ok": r.ok,
-             "detail": r.detail} for r in rows]
 
 
 # ---------- market ----------
@@ -180,15 +184,16 @@ def market_brief(db: DB, day: date | None = None):
             "narrative": stored.narrative if stored else None, "model": stored.model if stored else None}
 
 
-@app.post("/api/v1/market/brief", dependencies=[Depends(require_admin)])
-def market_brief_generate(db: DB, day: date | None = None):
+@app.post("/api/v1/market/brief")
+def market_brief_generate(request: Request, db: DB, choice: AI, day: date | None = None):
+    rate_limit(request, choice, "brief", 3, 3600)
     ov = analytics.overview(db, day)
     if not ov:
         raise HTTPException(404, "No market data yet.")
-    narrative, meta = agents.generate_brief(db, ov)
+    narrative, meta = agents.generate_brief(db, ov, choice)
     d = date.fromisoformat(ov["date"])
     brief = db.get(Brief, d) or Brief(date=d)
-    brief.narrative, brief.model = narrative, f"{meta['provider']} / {meta['model']}"
+    brief.narrative, brief.model = narrative, meta["model"]
     db.add(brief)
     db.commit()
     return {"date": ov["date"], "narrative": narrative, "model": brief.model}
@@ -215,6 +220,24 @@ def stock(db: DB, symbol: Symbol):
     return p
 
 
+@app.get("/api/v1/stocks/{symbol}/intraday")
+def stock_intraday(db: DB, symbol: Symbol, day: date | None = None):
+    return analytics.intraday_path(db, symbol, day)
+
+
+@app.get("/api/v1/stocks/{symbol}/events")
+def stock_events(db: DB, symbol: Symbol):
+    h = insights.event_history(db, symbol)
+    if not h:
+        raise HTTPException(404, "Not enough history")
+    return h
+
+
+@app.get("/api/v1/live")
+def live(db: DB):
+    return analytics.live(db) or {"as_of": None}
+
+
 # ---------- industries ----------
 
 @app.get("/api/v1/industries")
@@ -233,7 +256,7 @@ def industry(db: DB, name: Annotated[str, Path(max_length=100)],
     return trend
 
 
-# ---------- movers and explanations ----------
+# ---------- movers, explanations, chat ----------
 
 @app.get("/api/v1/movers")
 def movers(db: DB, day: date | None = None):
@@ -254,11 +277,12 @@ def mover(db: DB, mover_id: int):
 
 
 @app.post("/api/v1/movers/{mover_id}/explain")
-def explain(request: Request, db: DB, mover_id: int):
-    rate_limit(request, "explain", 5, 3600)
+def explain(request: Request, db: DB, mover_id: int, choice: AI):
+    rate_limit(request, choice, "explain", 5, 3600)
     if not db.get(Mover, mover_id):
         raise HTTPException(404, "Mover not found")
-    return sse(agents.explain_events(mover_id))
+    llm.resolve(db, "draft", choice)                 # fail fast (e.g. a paid model on the shared key)
+    return sse(agents.explain_events(mover_id, choice))
 
 
 class ChatMessage(BaseModel):
@@ -272,140 +296,33 @@ class ChatIn(BaseModel):
 
 
 @app.post("/api/v1/chat")
-def chat(request: Request, body: ChatIn):
-    rate_limit(request, "chat", 15, 3600)
-    return sse(agents.chat_events(body.question, [h.model_dump() for h in body.history]))
+def chat(request: Request, db: DB, body: ChatIn, choice: AI):
+    rate_limit(request, choice, "chat", 15, 3600)
+    llm.resolve(db, "chat", choice)
+    return sse(agents.chat_events(body.question, [h.model_dump() for h in body.history], choice))
 
 
-# ---------- LLM providers ----------
+# ---------- AI model choice (per browser) ----------
 
-class ProviderIn(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    preset: str = Field(max_length=40)
-    base_url: str | None = Field(default=None, max_length=500)
-    api_key: str | None = Field(default=None, max_length=500)
-
-
-class ProviderPatch(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=100)
-    base_url: str | None = Field(default=None, max_length=500)
-    api_key: str | None = Field(default=None, max_length=500)   # "" removes the key
+@app.get("/api/v1/llm/options")
+def llm_options(db: DB):
+    """The site's shared model, and the OpenRouter models a visitor can pick (free ones with the shared key)."""
+    try:
+        p, model = llm.shared(db)
+        default = {"provider": p.name, "model": model, "openrouter": p.preset == "openrouter"}
+    except llm.LLMError:
+        default = None
+    return {"default": default, "models": llm.openrouter_models()}
 
 
-class SettingIn(BaseModel):
-    scope: Literal["default", "relevance", "draft", "chat", "brief"]
-    provider_id: int
-    model: str = Field(min_length=1, max_length=200)
+@app.post("/api/v1/llm/test")
+def llm_test(request: Request, db: DB, choice: AI):
+    rate_limit(request, choice, "test", 10, 3600)
+    p, model = llm.resolve(db, "default", choice)
+    return {"model": model, "own_key": choice.own_key, **llm.test(p, model)}
 
 
-class TestIn(BaseModel):
-    model: str = Field(min_length=1, max_length=200)
-
-
-def get_provider(db: Session, provider_id: int) -> LLMProvider:
-    p = db.get(LLMProvider, provider_id)
-    if not p:
-        raise HTTPException(404, "Provider not found")
-    return p
-
-
-@app.get("/api/v1/llm/presets")
-def presets():
-    return [{k: p.get(k) for k in ("id", "name", "type", "base_url", "needs_key", "docs")} for p in llm.PRESETS.values()]
-
-
-@app.get("/api/v1/llm/providers")
-def providers(db: DB):
-    return [llm.provider_dict(p) for p in db.scalars(select(LLMProvider).order_by(LLMProvider.id))]
-
-
-@app.post("/api/v1/llm/providers", status_code=201, dependencies=[Depends(require_admin)])
-def add_provider(db: DB, body: ProviderIn):
-    preset = llm.PRESETS.get(body.preset)
-    if not preset:
-        raise HTTPException(400, "Unknown preset")
-    if db.scalar(select(LLMProvider).where(LLMProvider.name == body.name)):
-        raise HTTPException(409, "A provider with this name already exists")
-    p = LLMProvider(name=body.name.strip(), preset=preset["id"], type=preset["type"],
-                    base_url=llm.check_base_url(body.base_url or preset["base_url"]),
-                    api_key_enc=llm.encrypt(body.api_key.strip()) if body.api_key else None)
-    db.add(p)
-    db.commit()
-    return llm.provider_dict(p)
-
-
-@app.patch("/api/v1/llm/providers/{provider_id}", dependencies=[Depends(require_admin)])
-def update_provider(db: DB, provider_id: int, body: ProviderPatch):
-    p = get_provider(db, provider_id)
-    if body.name:
-        p.name = body.name.strip()
-    if body.base_url:
-        p.base_url = llm.check_base_url(body.base_url)
-    if body.api_key is not None:
-        p.api_key_enc = llm.encrypt(body.api_key.strip()) if body.api_key.strip() else None
-    db.commit()
-    llm._model_cache.pop(p.id, None)
-    return llm.provider_dict(p)
-
-
-@app.delete("/api/v1/llm/providers/{provider_id}", status_code=204, dependencies=[Depends(require_admin)])
-def delete_provider(db: DB, provider_id: int):
-    db.delete(get_provider(db, provider_id))
-    db.commit()
-
-
-@app.get("/api/v1/llm/providers/{provider_id}/models", dependencies=[Depends(require_admin)])
-def provider_models(db: DB, provider_id: int):
-    return llm.list_models(get_provider(db, provider_id))
-
-
-@app.post("/api/v1/llm/providers/{provider_id}/test", dependencies=[Depends(require_admin)])
-def test_provider(db: DB, provider_id: int, body: TestIn):
-    return llm.test(get_provider(db, provider_id), body.model)
-
-
-@app.get("/api/v1/llm/settings")
-def llm_settings(db: DB):
-    rows = db.execute(select(LLMSetting, LLMProvider.name).join(LLMProvider)).all()
-    return [{"scope": s.scope, "provider_id": s.provider_id, "provider": name, "model": s.model} for s, name in rows]
-
-
-@app.put("/api/v1/llm/settings", dependencies=[Depends(require_admin)])
-def set_llm(db: DB, body: SettingIn):
-    get_provider(db, body.provider_id)
-    s = db.get(LLMSetting, body.scope) or LLMSetting(scope=body.scope)
-    s.provider_id, s.model = body.provider_id, body.model
-    db.add(s)
-    db.commit()
-    return {"scope": s.scope, "provider_id": s.provider_id, "model": s.model}
-
-
-@app.delete("/api/v1/llm/settings/{scope}", status_code=204, dependencies=[Depends(require_admin)])
-def clear_llm(db: DB, scope: Literal["relevance", "draft", "chat", "brief"]):
-    if s := db.get(LLMSetting, scope):
-        db.delete(s)
-        db.commit()
-
-
-# ---------- intraday, events, portfolio ----------
-
-@app.get("/api/v1/live")
-def live(db: DB):
-    return analytics.live(db) or {"as_of": None}
-
-
-@app.get("/api/v1/stocks/{symbol}/intraday")
-def stock_intraday(db: DB, symbol: Symbol, day: date | None = None):
-    return analytics.intraday_path(db, symbol, day)
-
-
-@app.get("/api/v1/stocks/{symbol}/events")
-def stock_events(db: DB, symbol: Symbol):
-    h = insights.event_history(db, symbol)
-    if not h:
-        raise HTTPException(404, "Not enough history")
-    return h
-
+# ---------- portfolio ----------
 
 class Holding(BaseModel):
     symbol: str = Field(pattern=r"^[A-Za-z0-9&\-]{1,32}$")
@@ -421,20 +338,19 @@ def portfolio_xray(db: DB, body: XrayIn):
     return insights.xray(db, [h.model_dump() for h in body.holdings])
 
 
-
-# ---------- watchlist and alerts ----------
+# ---------- private watchlist and alerts (per browser) ----------
 
 @app.get("/api/v1/watchlist")
-def watchlist(db: DB):
-    symbols = list(db.scalars(select(WatchItem.symbol).order_by(WatchItem.added_at)))
+def watchlist(db: DB, cid: Client):
+    symbols = list(db.scalars(select(WatchItem.symbol).where(WatchItem.client_id == cid).order_by(WatchItem.added_at)))
     day = analytics.latest_day(db)
-    today = {r["symbol"]: r for r in analytics.day_returns(db, day)} if day else {}
-    movers = {m["symbol"]: m for m in analytics.movers_for(db, day)} if day else {}
+    today = {r["symbol"]: r for r in analytics.day_returns(db, day)} if day and symbols else {}
+    movers_today = {m["symbol"]: m for m in analytics.movers_for(db, day)} if day and symbols else {}
     out = []
     for s in symbols:
         path = analytics.intraday_path(db, s)
         out.append({"symbol": s, "name": today.get(s, {}).get("name"), "close": today.get(s, {}).get("close"),
-                    "ret": today.get(s, {}).get("ret"), "mover": movers.get(s),
+                    "ret": today.get(s, {}).get("ret"), "mover": movers_today.get(s),
                     "live": path[-1] if path else None})
     return {"date": day, "items": out}
 
@@ -443,20 +359,20 @@ class WatchIn(BaseModel):
     symbol: str = Field(pattern=r"^[A-Z0-9&\-]{1,32}$")
 
 
-@app.post("/api/v1/watchlist", status_code=201, dependencies=[Depends(require_admin)])
-def watch_add(db: DB, body: WatchIn):
+@app.post("/api/v1/watchlist", status_code=201)
+def watch_add(db: DB, cid: Client, body: WatchIn):
     if not db.get(Instrument, body.symbol):
         raise HTTPException(404, f"{body.symbol} is not in the universe")
-    if db.scalar(select(func.count()).select_from(WatchItem)) >= 50:
-        raise HTTPException(400, "Watchlist is limited to 50 stocks")
-    db.merge(WatchItem(symbol=body.symbol))
+    if db.scalar(select(func.count()).select_from(WatchItem).where(WatchItem.client_id == cid)) >= 50:
+        raise HTTPException(400, "A watchlist can hold up to 50 stocks")
+    db.merge(WatchItem(client_id=cid, symbol=body.symbol))
     db.commit()
     return {"symbol": body.symbol}
 
 
-@app.delete("/api/v1/watchlist/{symbol}", status_code=204, dependencies=[Depends(require_admin)])
-def watch_remove(db: DB, symbol: Symbol):
-    if item := db.get(WatchItem, symbol):
+@app.delete("/api/v1/watchlist/{symbol}", status_code=204)
+def watch_remove(db: DB, cid: Client, symbol: Symbol):
+    if item := db.get(WatchItem, (cid, symbol)):
         db.delete(item)
         db.commit()
 
@@ -467,73 +383,69 @@ class ChannelIn(BaseModel):
     config: dict[str, str]
 
 
-@app.get("/api/v1/alerts/channels", dependencies=[Depends(require_admin)])
-def alert_channels(db: DB):
-    return [alerts.channel_dict(c) for c in db.scalars(select(AlertChannel).order_by(AlertChannel.id))]
+def own_channel(db: Session, cid: str, channel_id: int) -> AlertChannel:
+    ch = db.get(AlertChannel, channel_id)
+    if not ch or ch.client_id != cid:                  # someone else's channel looks the same as a missing one
+        raise HTTPException(404, "Channel not found")
+    return ch
 
 
-@app.post("/api/v1/alerts/channels", status_code=201, dependencies=[Depends(require_admin)])
-def alert_channel_add(db: DB, body: ChannelIn):
+@app.get("/api/v1/alerts/channels")
+def alert_channels(db: DB, cid: Client):
+    return [alerts.channel_dict(c) for c in db.scalars(select(AlertChannel).where(AlertChannel.client_id == cid)
+                                                         .order_by(AlertChannel.id))]
+
+
+@app.post("/api/v1/alerts/channels", status_code=201)
+def alert_channel_add(db: DB, cid: Client, body: ChannelIn):
     fields = alerts.KINDS[body.kind]
     cfg = {k: body.config.get(k, "").strip()[:300] for k in fields}
     if missing := [k for k in fields if not cfg[k]]:
         raise HTTPException(400, f"Missing: {', '.join(missing)}")
-    ch = AlertChannel(kind=body.kind, label=body.label, config_enc=llm.encrypt(json.dumps(cfg)))
+    if db.scalar(select(func.count()).select_from(AlertChannel).where(AlertChannel.client_id == cid)) >= 5:
+        raise HTTPException(400, "Up to 5 alert channels per browser")
+    ch = AlertChannel(client_id=cid, kind=body.kind, label=body.label, config_enc=llm.encrypt(json.dumps(cfg)))
     db.add(ch)
     db.commit()
     return alerts.channel_dict(ch)
 
 
-@app.patch("/api/v1/alerts/channels/{channel_id}", dependencies=[Depends(require_admin)])
-def alert_channel_toggle(db: DB, channel_id: int, enabled: bool):
-    ch = db.get(AlertChannel, channel_id)
-    if not ch:
-        raise HTTPException(404, "Channel not found")
+@app.patch("/api/v1/alerts/channels/{channel_id}")
+def alert_channel_toggle(db: DB, cid: Client, channel_id: int, enabled: bool):
+    ch = own_channel(db, cid, channel_id)
     ch.enabled = enabled
     db.commit()
     return alerts.channel_dict(ch)
 
 
-@app.delete("/api/v1/alerts/channels/{channel_id}", status_code=204, dependencies=[Depends(require_admin)])
-def alert_channel_delete(db: DB, channel_id: int):
-    if ch := db.get(AlertChannel, channel_id):
-        db.delete(ch)
-        db.commit()
+@app.delete("/api/v1/alerts/channels/{channel_id}", status_code=204)
+def alert_channel_delete(db: DB, cid: Client, channel_id: int):
+    db.delete(own_channel(db, cid, channel_id))
+    db.commit()
 
 
-@app.post("/api/v1/alerts/channels/{channel_id}/test", dependencies=[Depends(require_admin)])
-def alert_channel_test(db: DB, channel_id: int):
-    ch = db.get(AlertChannel, channel_id)
-    if not ch:
-        raise HTTPException(404, "Channel not found")
-    ok, detail = alerts.send(ch, "MarketPulse AI test alert", "Alerts are working. You'll get watchlist alerts here.")
+@app.post("/api/v1/alerts/channels/{channel_id}/test")
+def alert_channel_test(db: DB, cid: Client, channel_id: int):
+    ok, detail = alerts.send(own_channel(db, cid, channel_id), "MarketPulse AI test alert",
+                             "Alerts are working. You'll get watchlist alerts here.")
     return {"ok": ok, "detail": detail}
 
 
-@app.get("/api/v1/alerts/log", dependencies=[Depends(require_admin)])
-def alert_log(db: DB):
-    return alerts.recent(db)
+@app.get("/api/v1/alerts/log")
+def alert_log(db: DB, cid: Client):
+    return alerts.recent(db, cid)
 
 
-# ---------- app settings ----------
-
-class AppSettingsIn(BaseModel):
-    intraday_alert_pct: float | None = Field(default=None, ge=1, le=20)
-
-
-@app.get("/api/v1/admin/check")
-def admin_check(request: Request):
-    return {"protected": bool(settings.admin_token), "admin": is_admin(request)}
+class PrefsIn(BaseModel):
+    intraday_alert_pct: float = Field(ge=1, le=20)
 
 
 @app.get("/api/v1/settings/app")
-def app_settings(db: DB):
-    return {"intraday_alert_pct": get_setting(db, "intraday_alert_pct", 4.0),
-            "mcp_url": "/mcp/"}
+def app_settings(db: DB, cid: Client):
+    return {"intraday_alert_pct": get_setting(db, alerts.threshold_key(cid), 4.0), "mcp_url": "/mcp/"}
 
 
-@app.put("/api/v1/settings/app", dependencies=[Depends(require_admin)])
-def app_settings_set(db: DB, body: AppSettingsIn):
-    for key, value in body.model_dump(exclude_none=True).items():
-        set_setting(db, key, value)
-    return app_settings(db)
+@app.put("/api/v1/settings/app")
+def app_settings_set(db: DB, cid: Client, body: PrefsIn):
+    set_setting(db, alerts.threshold_key(cid), body.intraday_alert_pct)
+    return app_settings(db, cid)

@@ -107,6 +107,7 @@ class ExplainState(TypedDict, total=False):
     notes: list[str]
     meta: dict
     report: dict
+    llm: dict              # the visitor's AI choice (model, own key); never saved
 
 
 def gather(state: ExplainState) -> dict:
@@ -129,7 +130,8 @@ def judge(state: ExplainState) -> dict:
                 "You classify whether news items are about a specific listed company and whether they are "
                 "positive or negative for it. Judge only from the text given.",
                 f"Company: {state['mover']['name']} ({state['mover']['symbol']}).\n"
-                f"Items:\n" + "\n".join(f"{e['id']}: {e['title']}" for e in text))
+                f"Items:\n" + "\n".join(f"{e['id']}: {e['title']}" for e in text),
+                llm.Choice(**state.get("llm", {})))
     except llm.LLMError as e:
         return {"notes": state.get("notes", []) + [f"Relevance check skipped: {e}"]}
     verdicts = {j.id: j for j in result.items}
@@ -165,7 +167,8 @@ def draft(state: ExplainState) -> dict:
                 "'may have contributed'. Drivers are possible catalysts (filings, news, industry or market moves): do not "
                 "restate the move size or volume as a driver. At most 4 drivers, strongest first, one sentence each. "
                 "If the evidence is weak, set unexplained=true.",
-                f"FACTS: {facts}\n\nEVIDENCE:\n{evidence_lines(state['evidence'])}{fix}")
+                f"FACTS: {facts}\n\nEVIDENCE:\n{evidence_lines(state['evidence'])}{fix}",
+                llm.Choice(**state.get("llm", {})))
         return {"draft": result.model_dump(), "attempts": state.get("attempts", 0) + 1, "meta": meta}
     except llm.LLMError as e:
         return {"draft": None, "attempts": 99, "notes": state.get("notes", []) + [str(e)]}
@@ -253,9 +256,10 @@ STEP_LABELS = {"gather": "Collected evidence", "judge": "Checked news relevance"
                "template": "Built rule-based report"}
 
 
-def explain_events(mover_id: int):
+def explain_events(mover_id: int, choice: "llm.Choice | None" = None):
     """Yield (event, data) pairs while the graph runs. Used for Server-Sent Events."""
-    init: ExplainState = {"mover_id": mover_id, "attempts": 0, "errors": [], "notes": []}
+    init: ExplainState = {"mover_id": mover_id, "attempts": 0, "errors": [], "notes": [],
+                          "llm": vars(choice) if choice else {}}
     for update in EXPLAINER.stream(init, stream_mode="updates"):
         for node, out in update.items():
             out = out or {}
@@ -301,7 +305,7 @@ CHAT_SYSTEM = ("You are MarketPulse AI, an educational assistant for the Indian 
                "price targets or predictions. Keep answers short and plain.")
 
 
-def chat_events(question: str, history: list[dict]):
+def chat_events(question: str, history: list[dict], choice: "llm.Choice | None" = None):
     """Yield (event, data) pairs: retrieved context summary, then streamed answer tokens."""
     if ADVICE_QUESTION.search(question):
         yield "token", ("I can't give buy/sell advice, targets or predictions. I can explain what happened, "
@@ -313,7 +317,7 @@ def chat_events(question: str, history: list[dict]):
     answer = ""
     with SessionLocal() as db:
         for token in llm.stream_text(db, "chat", CHAT_SYSTEM,
-                                     f"CONTEXT:\n{state['context']}\n\nCONVERSATION:\n{convo}\n\nQUESTION: {question}"):
+                                     f"CONTEXT:\n{state['context']}\n\nCONVERSATION:\n{convo}\n\nQUESTION: {question}", choice):
             answer += token
             yield "token", token
     if ADVICE.search(answer):
@@ -333,14 +337,14 @@ def explain_pending(db) -> dict:
     return {"date": day.isoformat(), "explained": len(ids)}
 
 
-def generate_brief(db, ov: dict) -> tuple[str, dict]:
+def generate_brief(db, ov: dict, choice: "llm.Choice | None" = None) -> tuple[str, dict]:
     """LLM narrative for the daily brief, checked for invented numbers like the explainer."""
     facts = analytics.brief_markdown(ov)
-    p, model = llm.resolve(db, "brief")
+    p, model = llm.resolve(db, "brief", choice)
     system = ("Write a 4-6 sentence plain-English market summary from the FACTS only. Use only numbers in the "
               "FACTS. No advice, no predictions.")
     for _ in range(2):
-        text = "".join(llm.stream_text(db, "brief", system, f"FACTS:\n{facts}"))
+        text = "".join(llm.stream_text(db, "brief", system, f"FACTS:\n{facts}", choice))
         problems = verify_draft({"headline": text}, [], facts)
         if not problems:
             return text, {"provider": p.name, "model": model}

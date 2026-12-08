@@ -108,26 +108,19 @@ def test_intraday_timing_tells_before_from_after():
     assert intraday_timing(t(9, 16), path, 0.08) == (UNRESOLVED, 1.0)   # before the first snapshot
 
 
-def test_admin_token_and_rate_limit():
+def test_shared_key_is_rate_limited_but_own_key_is_not():
     import pytest
     from fastapi import HTTPException
     from starlette.requests import Request
 
-    from app import main
+    from app import llm, main
 
-    def req(token=None, ip="1.2.3.4"):
-        headers = [(b"x-forwarded-for", ip.encode())] + ([(b"x-admin-token", token.encode())] if token else [])
-        return Request({"type": "http", "headers": headers, "client": ("127.0.0.1", 1)})
-
-    old = main.settings.admin_token
-    main.settings.admin_token = "secret"
-    try:
-        assert main.is_admin(req("secret")) and not main.is_admin(req("wrong")) and not main.is_admin(req())
-        for _ in range(2):
-            main.rate_limit(req(ip="9.9.9.9"), "test", 2, 60)
-        with pytest.raises(HTTPException) as e:
-            main.rate_limit(req(ip="9.9.9.9"), "test", 2, 60)
-        assert e.value.status_code == 429
-        main.rate_limit(req("secret", ip="9.9.9.9"), "test", 2, 60)      # admin is never limited
-    finally:
-        main.settings.admin_token = old
+    req = Request({"type": "http", "headers": [(b"x-forwarded-for", b"9.9.9.9")], "client": ("127.0.0.1", 1)})
+    shared, own = llm.Choice(), llm.Choice(api_key="sk-or-test")
+    for _ in range(2):
+        main.rate_limit(req, shared, "test", 2, 60)
+    with pytest.raises(HTTPException) as e:
+        main.rate_limit(req, shared, "test", 2, 60)
+    assert e.value.status_code == 429
+    main.rate_limit(req, own, "test", 2, 60)                 # visitors with their own key are never limited
+    assert llm.is_free("google/gemma-4-31b-it:free") and llm.is_free("openrouter/free") and not llm.is_free("openai/gpt-5")

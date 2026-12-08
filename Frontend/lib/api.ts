@@ -45,30 +45,48 @@ export type Report = {
   move: Mover; evidence: Evidence[]; fallback: boolean; notes: string[];
   provider: string | null; model: string | null; disclaimer: string;
 };
-export type Preset = { id: string; name: string; type: string; base_url: string; needs_key: boolean; docs: string };
-export type Provider = { id: number; name: string; preset: string; type: string; base_url: string; key_hint: string | null };
 export type Model = { id: string; name: string; free: boolean; context?: number | null };
-export type LLMSetting = { scope: string; provider_id: number; provider: string; model: string };
-export type Job = { id: number; job: string; started_at: string; finished_at: string | null; ok: boolean | null; detail: string | null };
+export type LLMOptions = { default: { provider: string; model: string; openrouter: boolean } | null; models: Model[] };
 
-const ADMIN_KEY = "marketpulse.adminToken";
+const ID_KEY = "marketpulse.clientId";
+const AI_KEY = "marketpulse.ai";
 
-/** The owner's admin token lives only in this browser (localStorage) and is sent as a header. */
-export const adminToken = {
-  get: () => (typeof window === "undefined" ? "" : localStorage.getItem(ADMIN_KEY) ?? ""),
-  set: (value: string) => (value ? localStorage.setItem(ADMIN_KEY, value) : localStorage.removeItem(ADMIN_KEY)),
-};
-
-function headers(extra?: HeadersInit): HeadersInit {
-  const token = adminToken.get();
-  return { "Content-Type": "application/json", ...(token ? { "X-Admin-Token": token } : {}), ...extra };
+/** Anonymous ID for this browser. It keeps the watchlist and alerts private; it is not a login. */
+export function clientId(): string {
+  if (typeof window === "undefined") return "";
+  let id = localStorage.getItem(ID_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(ID_KEY, id);
+  }
+  return id;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    ...init,
-    headers: headers(init?.headers),
-  });
+/** The visitor's AI choice: a model, and optionally their own OpenRouter key. Stored only in this browser. */
+export type AiChoice = { model?: string; key?: string };
+export const aiChoice = {
+  get: (): AiChoice => {
+    if (typeof window === "undefined") return {};
+    try { return JSON.parse(localStorage.getItem(AI_KEY) ?? "{}"); } catch { return {}; }
+  },
+  set: (c: AiChoice) => {
+    localStorage.setItem(AI_KEY, JSON.stringify(c));
+    window.dispatchEvent(new Event("marketpulse-ai"));       // lets the header update immediately
+  },
+};
+
+function headers(ai = false): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json", "X-Client-Id": clientId() };
+  if (ai) {                                                  // the key travels only with AI requests
+    const c = aiChoice.get();
+    if (c.model) h["X-LLM-Model"] = c.model;
+    if (c.key) h["X-LLM-Key"] = c.key;
+  }
+  return h;
+}
+
+async function request<T>(path: string, init?: RequestInit, ai = false): Promise<T> {
+  const res = await fetch(`${API}${path}`, { ...init, headers: headers(ai) });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const detail = typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`;
@@ -83,6 +101,8 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
   patch: <T>(path: string, body: unknown) => request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   del: (path: string) => request<void>(path, { method: "DELETE" }),
+  /** POST to an AI endpoint: sends the visitor's model choice and own key, if any. */
+  ai: <T>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) }, true),
 };
 
 /** POST and read a Server-Sent Events stream, calling onEvent for each event. */
@@ -94,7 +114,7 @@ export async function stream(
 ) {
   const res = await fetch(`${API}${path}`, {
     method: "POST",
-    headers: headers(),
+    headers: headers(true),
     body: JSON.stringify(body ?? {}),
     signal,
   });
