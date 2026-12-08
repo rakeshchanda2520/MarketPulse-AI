@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans-face);
+  --font-mono: var(--font-mono-face);
+}
+
+body {
+  font-family: var(--font-sans-face), system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-family: var(--font-mono-face), ui-monospace, monospace;
+}

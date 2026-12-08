@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarketPulse AI: The Complete Field Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --soft: #f8fafc; --card: #fff;
+    --up: #059669; --down: #e11d48; --blue: #2563eb; --violet: #9333ea; --amber: #b45309;
+    --beg: #059669; --int: #2563eb; --adv: #9333ea;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); background: var(--soft); line-height: 1.65; }
+  code, .mono, .num { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  a { color: var(--blue); }
+  .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: 100vh; }
+  nav.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--line); background: #fff; padding: 20px 16px; }
+  .brand { font-weight: 700; font-size: 18px; } .brand span { color: var(--up); }
+  .side small { color: var(--muted); display: block; margin: 2px 0 14px; }
+  .levels { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .levels button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .levels button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .toc a { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .toc a:hover { background: var(--soft); }
+  .toc a.active { background: #ecfdf5; color: #065f46; font-weight: 600; }
+  .toc a .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .toc .group { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 8px 4px; }
+  .progress { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 14px; }
+  .progress div { height: 100%; background: var(--up); width: 100%; transform: scaleX(0); transform-origin: left; transition: transform .2s; }
+  main { padding: 32px 48px 80px; max-width: 1080px; min-width: 0; }
+  section.topic, .lab, .out { overflow-wrap: anywhere; }
+  header.hero { background: linear-gradient(135deg, #0f172a, #1e293b); color: #fff; border-radius: 20px; padding: 36px; margin-bottom: 28px; }
+  header.hero h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.2; }
+  header.hero p { color: #cbd5e1; margin: 0; max-width: 760px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; vertical-align: middle; letter-spacing: .02em; }
+  .pill.beg { background: #d1fae5; color: #065f46; } .pill.int { background: #dbeafe; color: #1e40af; } .pill.adv { background: #ede9fe; color: #5b21b6; }
+  section.topic { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 28px 32px; margin-bottom: 22px; }
+  section.topic.hidden { display: none; }
+  section.topic h2 { margin: 0 0 4px; font-size: 24px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  section.topic .lede { color: var(--muted); margin: 0 0 18px; }
+  h3 { margin: 22px 0 6px; font-size: 17px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .box { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: var(--soft); }
+  .box h4 { margin: 0 0 6px; font-size: 14px; }
+  .real, .warn, .tip { border: 1px solid; border-radius: 12px; padding: 12px 16px 12px 44px; margin: 14px 0; position: relative; }
+  .real::before, .warn::before, .tip::before { position: absolute; left: 14px; top: 11px; font-size: 17px; }
+  .real { background: #fffbeb; border-color: #fde68a; } .real::before { content: "🌍"; }
+  .real b:first-child { color: var(--amber); }
+  .warn { background: #fff1f2; border-color: #fecdd3; } .warn::before { content: "⚠️"; }
+  .tip { background: #ecfdf5; border-color: #a7f3d0; } .tip::before { content: "💡"; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 8px 0; background: #fff; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details[open] summary { margin-bottom: 6px; }
+  .lab { border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 16px; padding: 18px; margin: 16px 0; }
+  .lab .title { font-weight: 700; color: #3730a3; font-size: 14px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; }
+  .lab label { display: block; font-size: 13px; color: #334155; margin: 8px 0 2px; }
+  .lab input[type=range] { width: 100%; accent-color: #4f46e5; }
+  .lab input[type=number], .lab input[type=time], .lab select { width: 100%; padding: 6px 8px; border: 1px solid #c7d2fe; border-radius: 8px; font: inherit; background: #fff; }
+  .out { background: #fff; border-radius: 12px; padding: 12px 14px; border: 1px solid #e0e7ff; margin-top: 10px; }
+  .out .big { font-size: 22px; font-weight: 700; }
+  .bar { height: 26px; border-radius: 6px; display: flex; overflow: hidden; border: 1px solid var(--line); }
+  .bar span { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; white-space: nowrap; overflow: hidden; }
+  svg text { font-family: "IBM Plex Sans", sans-serif; }
+  canvas { width: 100%; display: block; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+  .glossary-search { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; font: inherit; margin-bottom: 10px; }
+  .term { border-bottom: 1px solid var(--line); padding: 10px 2px; }
+  .term b { display: inline-block; min-width: 180px; }
+  .quiz-q { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 10px 0; }
+  .quiz-q p { margin: 0 0 8px; font-weight: 600; }
+  .quiz-q button { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 12px; margin: 5px 0; font: inherit; cursor: pointer; }
+  .quiz-q button:hover { background: var(--soft); }
+  .quiz-q button.right { background: #ecfdf5; border-color: #6ee7b7; }
+  .quiz-q button.wrong { background: #fff1f2; border-color: #fda4af; }
+  .quiz-q .why { font-size: 14px; color: #334155; margin-top: 6px; display: none; }
+  .mock { border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: 14px; font-size: 13px; }
+  .hot { position: relative; cursor: help; border-bottom: 2px dotted var(--blue); }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps li { counter-increment: s; position: relative; padding: 6px 0 6px 40px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 6px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+  .flow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .flow span { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+  .flow b { color: var(--muted); }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 30px; }
+  .menu-btn { display: none; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.side { position: fixed; z-index: 20; width: 280px; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+    nav.side.open { transform: none; }
+    .menu-btn { display: block; position: fixed; z-index: 21; bottom: 18px; right: 18px; border: 0; background: var(--ink); color: #fff; border-radius: 999px; padding: 12px 18px; font: inherit; }
+    main { padding: 18px; min-width: 0; } .grid2, .grid3 { grid-template-columns: 1fr; } section.topic { padding: 20px; }
+    .mock .grid3 { grid-template-columns: 1fr 1fr !important; }
+    table { display: block; overflow-x: auto; }
+    header.hero { padding: 24px; } header.hero h1 { font-size: 26px; }
+  }
+  @media print { nav.side, .menu-btn { display: none; } .layout { display: block; } section.topic.hidden { display: block; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side" id="side" aria-label="Guide contents">
+  <div class="brand">Market<span>Pulse</span> AI</div>
+  <small>Field guide: from first look to expert use</small>
+  <div class="progress" aria-hidden="true"><div id="readbar"></div></div>
+  <div class="levels" role="group" aria-label="Show levels">
+    <button data-level="all" aria-pressed="true">All</button>
+    <button data-level="beg" aria-pressed="false">Beginner</button>
+    <button data-level="int" aria-pressed="false">Intermediate</button>
+    <button data-level="adv" aria-pressed="false">Advanced</button>
+  </div>
+  <div class="toc" id="toc"></div>
+</nav>
+<button class="menu-btn" onclick="document.getElementById('side').classList.toggle('open')">☰ Contents</button>
+
+<main>
+<header class="hero">
+  <h1>How to read MarketPulse AI, and what it means in the real market</h1>
+  <p>Every number, line, colour and badge on the site explained, starting from "what is an index?" up to beta-adjusted abnormal returns and evidence scoring. Play with the labs: they use the same formulas as the app. Each topic is tagged
+    <span class="pill beg">Beginner</span> <span class="pill int">Intermediate</span> <span class="pill adv">Advanced</span>,
+    and the buttons on the left filter by level.</p>
+</header>
+
+<section class="topic" data-level="beg" data-group="Start here" id="what">
+  <h2>What MarketPulse does in one minute <span class="pill beg">Beginner</span></h2>
+  <p class="lede">Two questions, answered every trading day.</p>
+  <div class="grid2">
+    <div class="box"><h4>1. What happened?</h4>Index moves, how many stocks rose or fell, which industries led, and which stocks moved <em>unusually</em> for themselves.</div>
+    <div class="box"><h4>2. Why might it have happened?</h4>For each unusual move it collects filings, news, industry and market evidence, scores it with rules, then lets an AI write a short, <em>cited</em> explanation that a checker verifies.</div>
+  </div>
+  <h3>How the pieces fit</h3>
+  <div class="flow">
+    <span>NSE MCP (prices)</span><b>+</b><span>RSS feeds (filings, news)</span><b>→</b><span>Database</span><b>→</b><span>Maths (no AI)</span><b>→</b><span>Evidence + AI writer</span><b>→</b><span>Verifier</span><b>→</b><span>Website</span>
+  </div>
+  <div class="tip"><b>Key idea:</b> every number on screen is calculated by plain code. The AI only <em>describes</em> numbers and evidence it was given, and the verifier blocks any number or citation it invents.</div>
+  <h3>The pages</h3>
+  <table>
+    <tr><th>Page</th><th>Use it for</th></tr>
+    <tr><td><b>Overview</b></td><td>Your daily dashboard: indices, breadth, VIX, abnormal movers, brief, gainers/losers, industries.</td></tr>
+    <tr><td><b>Stock page</b> (search box)</td><td>One company: chart, averages, 52-week range, returns vs market, news/filings, past unusual moves, corporate actions, comparison.</td></tr>
+    <tr><td><b>"Why?" (explainer)</b></td><td>The evidence trail behind one unusual move.</td></tr>
+    <tr><td><b>Industry page</b> (click an industry)</td><td>Industry trend vs the market, its stocks ranked, overlay up to 3 companies.</td></tr>
+    <tr><td><b>Research chat</b></td><td>Plain-English questions answered only from stored data.</td></tr>
+    <tr><td><b>Settings</b></td><td>Choose AI models, run data jobs.</td></tr>
+  </table>
+</section>
+
+<section class="topic" data-level="beg" data-group="Market basics" id="basics">
+  <h2>Market basics you need first <span class="pill beg">Beginner</span></h2>
+  <p class="lede">The vocabulary the whole site is built on.</p>
+  <h3>Stock exchange, NSE and trading hours</h3>
+  <p>The <b>National Stock Exchange (NSE)</b> is where most Indian shares trade. The normal session runs <b>09:15 to 15:30 IST</b>, Monday to Friday, except holidays. After the close NSE publishes the official end-of-day file called the <b>Bhavcopy</b>: open, high, low, close and volume for every stock.</p>
+  <h3>Index</h3>
+  <p>An index is one number that tracks a basket of stocks, like a "temperature" of the market.</p>
+  <table>
+    <tr><th>Index</th><th>What it represents</th></tr>
+    <tr><td>Nifty 50</td><td>50 largest, most traded companies. The headline "market".</td></tr>
+    <tr><td>Nifty Next 50</td><td>The next 50 large companies, future Nifty 50 candidates.</td></tr>
+    <tr><td><b>Nifty 500</b></td><td>About 500 companies, ~90%+ of market value. <b>MarketPulse uses this as its benchmark and its universe.</b></td></tr>
+    <tr><td>Nifty Midcap 100 / Smallcap 100</td><td>Medium and small companies. They usually swing more than large caps.</td></tr>
+    <tr><td>India VIX</td><td>Not prices: expected volatility over the next 30 days, derived from option prices. Higher means more fear and bigger expected swings.</td></tr>
+  </table>
+  <div class="real"><b>Real world:</b> "Market fell 1.75%" on the news usually means the Nifty 50 closed 1.75% below the previous day's close. It does not mean every stock fell. That is what <em>breadth</em> tells you (next section).</div>
+  <h3>Data freshness on this site</h3>
+  <div class="grid2">
+    <div class="box"><h4>End-of-day (final)</h4>Official numbers after NSE publishes the Bhavcopy in the evening. Overview, movers, industries and returns use these.</div>
+    <div class="box"><h4>Delayed intraday (provisional)</h4>During market hours NSE's live server is 1 to 3 minutes behind. On a stock page a <span class="pill" style="background:#fef3c7;color:#92400e">provisional</span> badge marks a bar that isn't final yet.</div>
+  </div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Market basics" id="returns">
+  <h2>Returns, previous close and the split trap <span class="pill beg">Beginner</span> <span class="pill int">Intermediate</span></h2>
+  <p class="lede">The single most-used number on the site: % change.</p>
+  <p><b>Daily return</b> = close ÷ previous close − 1. If a stock closed at ₹100 yesterday and ₹103 today, the return is +3%. <span class="up">Green</span> is up, <span class="down">red</span> is down everywhere on the site.</p>
+  <h3>Why splits and bonuses break naive % changes</h3>
+  <p>In a <b>1:1 bonus</b> you get one extra share for each share you own, so the price halves. You lose nothing, but the raw price falls 50%. A <b>split</b> works the same way (e.g. ₹10 face value into ₹2 = 5 shares per 1, so price ÷ 5).</p>
+  <p>NSE's prices are <b>raw</b> (unadjusted). MarketPulse fixes this with NSE's <b>adjustment factor</b>: a 1:1 bonus has factor 0.5, a 1→5 split has factor 0.2. The real return is <code>close ÷ (prev close × factor) − 1</code>.</p>
+  <div class="lab">
+    <div class="title">🧪 Lab: the split trap</div>
+    <div class="grid3">
+      <div><label>Previous close (₹)</label><input type="number" id="r-prev" value="1000"></div>
+      <div><label>Today's close (₹)</label><input type="number" id="r-close" value="505"></div>
+      <div><label>Corporate action today</label>
+        <select id="r-ca"><option value="1">None</option><option value="0.5" selected>1:1 bonus (factor 0.5)</option><option value="0.2">Split 1→5 (factor 0.2)</option><option value="0.5">Split 1→2 (factor 0.5)</option></select></div>
+    </div>
+    <div class="out" id="r-out"></div>
+  </div>
+  <div class="real"><b>Real world:</b> when a "-50% crash" headline shows up on a free screener, check corporate actions first. MarketPulse does this automatically: any move of 15% or more is checked live against NSE's corporate-action list before it can count as unusual.</div>
+  <div class="warn"><b>One exception:</b> the <b>candlestick chart</b> on a stock page shows <em>raw</em> NSE prices, so a split appears there as a cliff. Returns, averages, comparisons and industry indices are all adjusted.</div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Overview page" id="overview-cards">
+  <h2>Overview: the top cards <span class="pill beg">Beginner</span></h2>
+  <p class="lede">Read these first every day: about 10 seconds.</p>
+  <div class="mock">
+    <div class="grid3" style="grid-template-columns:repeat(4,1fr)">
+      <div class="box"><small>Nifty 50</small><div class="num" style="font-size:20px">25,349.65</div><small class="down num">-1.75%</small></div>
+      <div class="box"><small>Nifty Next 50</small><div class="num" style="font-size:20px">72,245.4</div><small class="down num">-1.31%</small></div>
+      <div class="box"><small>Advances / declines</small><div class="num" style="font-size:20px">1126 / 2525</div><small>A/D ratio 0.45 · broad decline</small></div>
+      <div class="box"><small>India VIX</small><div class="num" style="font-size:20px">17.7</div><small class="up num">+2.18%</small></div>
+    </div>
+  </div>
+  <h3>Advances / declines (breadth)</h3>
+  <p><b>Advances</b> = stocks that closed up, <b>declines</b> = closed down, counted across all NSE stocks. The <b>A/D ratio</b> = advances ÷ declines.</p>
+  <table>
+    <tr><th>A/D ratio</th><th>Reading</th><th>What it usually means</th></tr>
+    <tr><td>&gt; 1.5</td><td>Broad advance</td><td>Most stocks rose: healthy, wide participation.</td></tr>
+    <tr><td>0.7 – 1.5</td><td>Mixed</td><td>No clear direction under the surface.</td></tr>
+    <tr><td>&lt; 0.7</td><td>Broad decline</td><td>Most stocks fell, even if the index looks fine.</td></tr>
+  </table>
+  <div class="real"><b>Real world:</b> watch for <b>divergence</b>. If the Nifty 50 is up but A/D is below 1, a handful of heavyweights are carrying the index while most stocks fall. Rallies like that are often fragile. The reverse (index flat, A/D strong) means broad buying in mid and small caps.</div>
+  <h3>India VIX</h3>
+  <p>Roughly, VIX ÷ √12 is the market's expected one-month move in %. VIX 17.7 implies about ±5% over the next month (one standard deviation).</p>
+  <table>
+    <tr><th>VIX level</th><th>Mood</th></tr>
+    <tr><td>Below 12</td><td>Calm, complacent</td></tr>
+    <tr><td>12 – 20</td><td>Normal</td></tr>
+    <tr><td>20 – 30</td><td>Nervous, bigger daily swings</td></tr>
+    <tr><td>Above 30</td><td>Fear or crisis (e.g. March 2020 went above 80)</td></tr>
+  </table>
+  <div class="tip">A <b>rising VIX on a down day</b> is the normal "fear" pattern. A rising VIX on an <em>up</em> day often precedes an event such as a budget, election or policy meeting.</div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Overview page" id="movers-table">
+  <h2>Abnormal movers: reading the table <span class="pill beg">Beginner</span> <span class="pill int">Intermediate</span></h2>
+  <p class="lede">The heart of the site. These are not simply "top gainers": they are stocks that moved far more than <em>their own normal</em>, after removing what the market did.</p>
+  <div class="mock">
+    <table>
+      <tr><th>Stock</th><th>Move</th><th>Stock-specific</th><th>z</th><th>Volume</th><th></th></tr>
+      <tr><td><b>APLAPOLLO</b><br><small style="color:var(--muted)">Capital Goods</small></td><td class="down num">-21.29%</td><td class="down num">-19.87%</td><td class="num">-10.5</td><td class="num">33.5×</td><td><span class="pill" style="background:var(--ink);color:#fff">Why?</span></td></tr>
+      <tr><td><b>ITI</b><br><small style="color:var(--muted)">Telecommunication</small></td><td class="up num">+12.41%</td><td class="up num">+15.20%</td><td class="num">5.1</td><td class="num">161.0×</td><td><span class="pill" style="background:var(--ink);color:#fff">Why?</span></td></tr>
+    </table>
+  </div>
+  <table>
+    <tr><th>Column</th><th>Meaning</th><th>How to read it</th></tr>
+    <tr><td><b>Move</b></td><td>Today's return, split/bonus adjusted.</td><td>What a holder actually gained or lost.</td></tr>
+    <tr><td><b>Stock-specific</b></td><td>The part of the move that is about <em>this company</em>, after removing the market effect and the average move of its industry peers.</td><td>Close to Move means company news. Much smaller than Move means the market or sector did most of the work.</td></tr>
+    <tr><td><b>z</b></td><td>How many "normal days" of surprise this was (z-score, next section).</td><td>|z| ≥ 2.5 qualifies; |z| ≥ 5 is extreme.</td></tr>
+    <tr><td><b>Volume</b></td><td>Today's traded shares ÷ median of the last 20 sessions.</td><td>33.5× means 33 times the usual activity: big participants were involved.</td></tr>
+    <tr><td><b>Why?</b></td><td>Opens the explainer for that move.</td><td>See the explainer section.</td></tr>
+  </table>
+  <div class="real"><b>Real world, APL Apollo:</b> down 21% with 19.87% of it stock-specific, z of −10.5 and volume 33×. Almost nothing came from the market (−1.5%). Something happened to <em>this company</em>, and the explainer found the board-meeting outcome and Tata Steel's stake acquisition published just before the session.</div>
+  <h3>The rule for being listed</h3>
+  <p>A stock appears only if <b>all three</b> hold: |z| ≥ 2.5, |move| ≥ 2%, and volume ≥ 1.5× normal. Each condition filters a different kind of noise:</p>
+  <ul>
+    <li><b>z</b> filters moves that are normal for a volatile stock (a smallcap moving 4% may be a routine day).</li>
+    <li><b>2% minimum</b> filters statistically odd but economically tiny moves in very calm stocks.</li>
+    <li><b>Volume</b> filters moves with no real participation (thin trading can move a price without meaning much).</li>
+  </ul>
+  <div class="lab">
+    <div class="title">🧪 Lab: would this be an abnormal mover?</div>
+    <div class="grid3">
+      <div><label>Move today: <b id="e-ret-v"></b></label><input type="range" id="e-ret" min="-15" max="15" step="0.1" value="3.2"></div>
+      <div><label>z-score: <b id="e-z-v"></b></label><input type="range" id="e-z" min="-8" max="8" step="0.1" value="2.8"></div>
+      <div><label>Volume ratio: <b id="e-v-v"></b></label><input type="range" id="e-v" min="0.2" max="10" step="0.1" value="1.2"></div>
+    </div>
+    <div class="out" id="e-out"></div>
+  </div>
+</section>
+
+<section class="topic" data-level="int" data-group="The maths" id="zscore">
+  <h2>The z-score, properly <span class="pill int">Intermediate</span></h2>
+  <p class="lede">"How surprising was today, for this particular stock?"</p>
+  <p>Every stock has its own normal daily wobble. A z-score divides today's (market-adjusted) move by that normal wobble:</p>
+  <p style="text-align:center;font-size:18px" class="mono">z = abnormal return ÷ typical daily abnormal move</p>
+  <p>"Typical daily move" is the <b>standard deviation</b> of the stock's abnormal returns over the previous <b>60 sessions</b> (about 3 months). So z = 3 means "three times bigger than this stock's normal surprise".</p>
+  <div class="lab">
+    <div class="title">🧪 Lab: same move, different stocks</div>
+    <div class="grid2">
+      <div><label>Abnormal return today: <b id="z-a-v"></b></label><input type="range" id="z-a" min="-10" max="10" step="0.1" value="4">
+        <label>Stock's normal daily wobble (std. dev.): <b id="z-s-v"></b></label><input type="range" id="z-s" min="0.5" max="5" step="0.1" value="1.2"></div>
+      <div class="out" id="z-out"></div>
+    </div>
+    <svg id="z-svg" viewBox="0 0 600 180" style="width:100%;margin-top:10px;background:#fff;border-radius:12px;border:1px solid #e0e7ff"></svg>
+  </div>
+  <table>
+    <tr><th>|z|</th><th>How often by pure chance*</th><th>Interpretation</th></tr>
+    <tr><td>1</td><td>About 1 day in 3</td><td>Ordinary</td></tr>
+    <tr><td>2</td><td>About 1 day in 22</td><td>Noticeable</td></tr>
+    <tr><td><b>2.5</b></td><td>About 1 day in 80</td><td><b>MarketPulse threshold</b></td></tr>
+    <tr><td>3</td><td>About 1 day in 370</td><td>Rare: usually news-driven</td></tr>
+    <tr><td>5+</td><td>Essentially never by chance</td><td>Major event (results, deal, regulatory action)</td></tr>
+  </table>
+  <p style="font-size:13px;color:var(--muted)">*Under a normal distribution. Real stock returns have "fat tails", so big days happen more often than this, which is exactly why a high z plus high volume is worth investigating.</p>
+  <div class="real"><b>Real world:</b> a 4% move in a sleepy utility (wobble 0.8%) is z ≈ 5, a big deal. The same 4% in a volatile smallcap (wobble 3%) is z ≈ 1.3, an ordinary Tuesday. This is why MarketPulse's list differs from a "top gainers" list.</div>
+</section>
+
+<section class="topic" data-level="adv" data-group="The maths" id="decomp">
+  <h2>Beta and the move decomposition <span class="pill adv">Advanced</span></h2>
+  <p class="lede">Where did the move come from: the market, the industry, or the company?</p>
+  <h3>Beta</h3>
+  <p><b>Beta</b> measures how much a stock typically moves when the market moves 1%. Beta 1.2 means it tends to move 1.2% for each 1% of the Nifty 500. MarketPulse estimates beta from the previous 60 sessions (regression of the stock's daily returns on the Nifty 500's), clipping extreme days at ±20% so one bad print can't distort it.</p>
+  <h3>The three parts (shown on the explainer page)</h3>
+  <ol>
+    <li><b>Market part</b> = beta × Nifty 500 return. What the stock "should" have done given the market.</li>
+    <li><b>Abnormal return</b> = actual return − market part.</li>
+    <li><b>Industry part</b> = the average abnormal return of the stock's industry peers that day (at least 3 peers needed).</li>
+    <li><b>Stock-specific part</b> = abnormal return − industry part.</li>
+  </ol>
+  <p>So: <b>move = market part + industry part + stock-specific part</b>.</p>
+  <div class="lab">
+    <div class="title">🧪 Lab: decompose a move</div>
+    <div class="grid2">
+      <div>
+        <label>Stock's move: <b id="d-r-v"></b></label><input type="range" id="d-r" min="-12" max="12" step="0.1" value="-8.4">
+        <label>Nifty 500 move: <b id="d-m-v"></b></label><input type="range" id="d-m" min="-5" max="5" step="0.05" value="-1.4">
+        <label>Stock's beta: <b id="d-b-v"></b></label><input type="range" id="d-b" min="0.2" max="2.5" step="0.05" value="1.25">
+        <label>Industry peers' average abnormal move: <b id="d-s-v"></b></label><input type="range" id="d-s" min="-6" max="6" step="0.05" value="-0.3">
+      </div>
+      <div>
+        <div class="out" id="d-out"></div>
+        <div class="bar" id="d-bar" style="margin-top:10px"></div>
+        <div class="legend"><span><i style="background:#64748b"></i>Market</span><span><i style="background:#2563eb"></i>Industry</span><span><i style="background:#9333ea"></i>Stock-specific</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="real"><b>Real world:</b> on a day the whole metals sector falls on a global commodity sell-off, a steel stock down 5% may have a large <em>industry part</em> and a tiny stock-specific part. The right reading is "sector move, nothing company-specific", and MarketPulse's explainer will say that instead of inventing company news.</div>
+  <details><summary>Fine print for the curious</summary>
+    <ul>
+      <li>Beta is estimated on prior sessions only (today is excluded), so today's shock can't contaminate its own baseline.</li>
+      <li>The "typical wobble" for z is the standard deviation of residuals (stock − beta × market) over the same 60 sessions.</li>
+      <li>Industry peers are taken from NSE's own industry classification in the Nifty 500 list.</li>
+      <li>Stocks need at least 31 sessions of history before they can be scored (newly listed stocks are skipped).</li>
+    </ul>
+  </details>
+</section>
+
+<section class="topic" data-level="beg" data-group="The maths" id="volume">
+  <h2>Volume and the volume ratio <span class="pill beg">Beginner</span> <span class="pill int">Intermediate</span></h2>
+  <p class="lede">Price tells you <em>where</em> the market voted; volume tells you <em>how many</em> people voted.</p>
+  <p><b>Volume</b> = number of shares traded in the day. The <b>volume ratio</b> = today's volume ÷ the <b>median</b> volume of the previous 20 sessions. The median, not the average, so one past spike doesn't inflate "normal".</p>
+  <table>
+    <tr><th>Ratio</th><th>Reading</th></tr>
+    <tr><td>&lt; 0.7×</td><td>Quiet: low conviction, often holidays or before big events</td></tr>
+    <tr><td>0.7 – 1.5×</td><td>Normal</td></tr>
+    <tr><td>1.5 – 3×</td><td>Elevated: meaningful interest</td></tr>
+    <tr><td>3 – 10×</td><td>Heavy: institutions, block deals, news</td></tr>
+    <tr><td>&gt; 10×</td><td>Exceptional: major event (deal, results shock, index inclusion, open offer)</td></tr>
+  </table>
+  <div class="real"><b>Real world rules of thumb:</b>
+    <ul style="margin:6px 0 0">
+      <li><b>Big move + big volume</b> = a genuine re-pricing, likely news-driven. Most worth investigating.</li>
+      <li><b>Big move + low volume</b> = fragile, can reverse; common in illiquid smallcaps.</li>
+      <li><b>Flat price + huge volume</b> = a tug of war (large buyer meets large seller), or a block deal changing hands.</li>
+    </ul>
+  </div>
+  <p>On the stock chart, <b>volume bars</b> sit at the bottom: <span style="background:#bbf7d0;padding:0 6px;border-radius:4px">light green</span> on days the stock closed above its open, <span style="background:#fecaca;padding:0 6px;border-radius:4px">light red</span> when it closed below.</p>
+</section>
+
+<section class="topic" data-level="beg" data-group="Stock page" id="candles">
+  <h2>Reading the price chart: candles <span class="pill beg">Beginner</span></h2>
+  <p class="lede">Each candle is one trading day. Hover the parts.</p>
+  <div class="grid2">
+    <svg viewBox="0 0 320 260" style="background:#fff;border:1px solid var(--line);border-radius:14px">
+      <g>
+        <line x1="90" y1="30" x2="90" y2="230" stroke="#16a34a" stroke-width="2"/>
+        <rect x="70" y="70" width="40" height="110" fill="#16a34a" rx="3"/>
+        <line x1="220" y1="40" x2="220" y2="215" stroke="#dc2626" stroke-width="2"/>
+        <rect x="200" y="80" width="40" height="95" fill="#dc2626" rx="3"/>
+        <text x="90" y="252" text-anchor="middle" font-size="13">Up day</text>
+        <text x="220" y="252" text-anchor="middle" font-size="13">Down day</text>
+        <g class="cpart" data-t="High: the highest price traded that day (top of the wick)."><line x1="95" y1="30" x2="135" y2="30" stroke="#94a3b8" stroke-dasharray="3"/><text x="138" y="34" font-size="12" fill="#334155">High</text></g>
+        <g class="cpart" data-t="Close (up day): the last price, at the TOP of a green body, because it closed above where it opened."><line x1="112" y1="70" x2="135" y2="70" stroke="#94a3b8" stroke-dasharray="3"/><text x="138" y="74" font-size="12" fill="#334155">Close</text></g>
+        <g class="cpart" data-t="Open (up day): the first price, at the BOTTOM of a green body."><line x1="112" y1="180" x2="135" y2="180" stroke="#94a3b8" stroke-dasharray="3"/><text x="138" y="184" font-size="12" fill="#334155">Open</text></g>
+        <g class="cpart" data-t="Low: the lowest price traded that day (bottom of the wick)."><line x1="95" y1="230" x2="135" y2="230" stroke="#94a3b8" stroke-dasharray="3"/><text x="138" y="234" font-size="12" fill="#334155">Low</text></g>
+        <g class="cpart" data-t="On a red day the body is inverted: OPEN at the top, CLOSE at the bottom, because it closed below where it opened."><text x="250" y="84" font-size="12" fill="#334155">Open</text><text x="250" y="178" font-size="12" fill="#334155">Close</text></g>
+      </g>
+    </svg>
+    <div>
+      <div class="out" id="candle-out" style="min-height:70px">Hover a label on the candles.</div>
+      <h3>What candle shapes suggest</h3>
+      <ul>
+        <li><b>Long body, short wicks</b>: one side dominated all day.</li>
+        <li><b>Long upper wick</b>: buyers pushed up but sellers took it back (rejection at higher prices).</li>
+        <li><b>Long lower wick</b>: sellers pushed down but buyers stepped in.</li>
+        <li><b>Gap</b> (candle starts far from yesterday's close): overnight news, results or global cues.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Stock page" id="sma">
+  <h2>The blue and violet lines: moving averages (SMA) <span class="pill beg">Beginner</span> <span class="pill int">Intermediate</span></h2>
+  <p class="lede">On every stock chart: <b style="color:var(--blue)">blue = SMA 50</b>, <b style="color:var(--violet)">violet = SMA 200</b>.</p>
+  <p>An <b>SMA (simple moving average)</b> of N days is the average closing price of the last N trading days, recalculated each day. It smooths out daily noise and shows the <b>trend</b>.</p>
+  <div class="grid2">
+    <div class="box"><h4 style="color:var(--blue)">SMA 50 ≈ 2.5 months</h4>The medium-term trend. Reacts faster; used to judge the current swing.</div>
+    <div class="box"><h4 style="color:var(--violet)">SMA 200 ≈ 10 months</h4>The long-term trend. Many funds treat "above the 200-day" as a long-term uptrend.</div>
+  </div>
+  <div class="lab">
+    <div class="title">🧪 Lab: moving averages on a simulated stock</div>
+    <canvas id="sma-canvas" height="300"></canvas>
+    <div class="legend"><span><i style="background:#0f172a"></i>Price</span><span><i style="background:#2563eb"></i>SMA short</span><span><i style="background:#9333ea"></i>SMA long</span><span>▲ golden cross &nbsp; ▼ death cross</span></div>
+    <div class="grid3">
+      <div><label>Short SMA: <b id="s-a-v"></b> days</label><input type="range" id="s-a" min="5" max="100" value="50"></div>
+      <div><label>Long SMA: <b id="s-b-v"></b> days</label><input type="range" id="s-b" min="50" max="250" value="200"></div>
+      <div><label>&nbsp;</label><button onclick="smaSeed++;drawSMA()" style="width:100%;padding:7px;border-radius:8px;border:1px solid #c7d2fe;background:#fff;font:inherit;cursor:pointer">🎲 New random stock</button></div>
+    </div>
+  </div>
+  <h3>How people read them</h3>
+  <table>
+    <tr><th>Pattern</th><th>Common reading</th></tr>
+    <tr><td>Price above both, blue above violet</td><td>Healthy uptrend</td></tr>
+    <tr><td>Price below both, blue below violet</td><td>Downtrend</td></tr>
+    <tr><td><b>Golden cross</b>: blue crosses above violet</td><td>Trend turning up (late, confirming signal)</td></tr>
+    <tr><td><b>Death cross</b>: blue crosses below violet</td><td>Trend turning down</td></tr>
+    <tr><td>Price bouncing off a line repeatedly</td><td>That line is acting as support (or resistance)</td></tr>
+  </table>
+  <div class="warn"><b>Honest caveats:</b> moving averages <em>lag</em>, because they describe the past. Crosses often come after much of the move has happened, and in sideways markets they flip back and forth ("whipsaws"). Use them for context, not as buy/sell triggers.</div>
+  <h3>Other marks on the chart</h3>
+  <ul>
+    <li><b>Dotted horizontal line + coloured price tag</b> on the right axis: the latest close.</li>
+    <li><b>Smaller tag (e.g. "168.84M")</b>: the latest day's volume.</li>
+    <li><b>TradingView logo</b> bottom-left: attribution for the free charting library, not a link to data.</li>
+    <li>Scroll to zoom, drag to pan, double-click to reset.</li>
+  </ul>
+  <div class="tip">The stat card "SMA 50 / 200" uses <b>split-adjusted</b> prices; the chart lines use raw prices. They match unless a split or bonus happened inside the window.</div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Stock page" id="stock-cards">
+  <h2>Stock page: the cards and lists <span class="pill beg">Beginner</span></h2>
+  <table>
+    <tr><th>Card</th><th>What it shows</th><th>How to use it</th></tr>
+    <tr><td><b>52-week range</b></td><td>Lowest low and highest high in the last year, and how far today's price is from the high.</td><td>Near the high (within ~5%): momentum and strength. Far below (-30%+): out of favour, needs a reason to recover.</td></tr>
+    <tr><td><b>SMA 50 / 200</b></td><td>The two averages plus "Above/Below 200-day average".</td><td>Quick trend check without reading the chart.</td></tr>
+    <tr><td><b>Volume vs 20-day median</b></td><td>Latest volume ratio and average shares per day.</td><td>Average volume also tells you liquidity: very low numbers mean bigger spreads and jumpier prices.</td></tr>
+    <tr><td><b>Return vs Nifty 500</b></td><td>Stock return (left) vs benchmark (right, grey) over 1M to 5Y.</td><td>Stock above benchmark = <b>outperformed</b>. Consistent outperformance across periods = relative strength.</td></tr>
+    <tr><td><b>News and filings</b></td><td>Last 30 days of NSE filings and headlines linked to this company.</td><td>Filings come straight from NSE and are the most reliable source.</td></tr>
+    <tr><td><b>Abnormal moves</b></td><td>Past days this stock was flagged, with links to explanations.</td><td>Shows how "eventful" a stock is.</td></tr>
+    <tr><td><b>Corporate actions</b></td><td>Dividends, splits, bonuses, buybacks with ex-dates.</td><td>The ex-date is when the price adjusts.</td></tr>
+    <tr><td><b>Compare</b></td><td>Up to 10 stocks rebased to 100 over 6M to 5Y, with return and max drawdown.</td><td>See the comparison section.</td></tr>
+  </table>
+</section>
+
+<section class="topic" data-level="int" data-group="Stock page" id="compare">
+  <h2>Rebased to 100, max drawdown, relative performance <span class="pill int">Intermediate</span></h2>
+  <p class="lede">How the comparison and industry charts make different prices comparable.</p>
+  <p><b>Rebasing to 100</b>: every line starts at 100 on the first day of the window, so a stock at ₹3,000 and one at ₹50 can share a chart. A line at 125 means +25% since the start; 80 means −20%.</p>
+  <p><b>Max drawdown</b>: the worst fall from a previous peak during the window. −35% means at some point a holder who bought at the top was down 35%. It measures the <em>pain</em> of holding, which returns alone hide.</p>
+  <div class="lab">
+    <div class="title">🧪 Lab: same return, different ride</div>
+    <canvas id="dd-canvas" height="220"></canvas>
+    <div class="out" id="dd-out"></div>
+  </div>
+  <div class="real"><b>Real world:</b> two stocks both up 20% in a year are not equal if one fell 40% on the way. Most people sell during a 40% fall, so max drawdown is a better guide to what you could actually stick with.</div>
+</section>
+
+<section class="topic" data-level="int" data-group="Industries" id="industry">
+  <h2>Industries: the bar list and the trend page <span class="pill beg">Beginner</span> <span class="pill int">Intermediate</span></h2>
+  <h3>On the overview: "Industries (average move)"</h3>
+  <p>Each bar is the <b>average</b> of today's returns of that industry's stocks (from NSE's industry classification). Bar length is relative to the biggest mover. Hover for how many rose or fell.</p>
+  <h3>Click an industry: the trend page</h3>
+  <ul>
+    <li><b>Industry index (black line)</b>: an <b>equal-weighted</b>, split-safe index of the industry's Nifty 500 stocks, built by averaging their daily returns. Equal-weighted means a small company counts as much as a giant, so it shows what the <em>typical</em> stock did.</li>
+    <li><b>Nifty 500 (blue line)</b>: the market, for reference.</li>
+    <li><b>Relative performance</b> = industry return − Nifty 500 return. Positive means the industry beat the market.</li>
+    <li><b>Stocks up / down</b>: breadth inside the industry over the period.</li>
+    <li><b>+ next to a company</b>: overlay up to 3 companies on the same chart.</li>
+  </ul>
+  <div class="real"><b>Real world: sector rotation.</b> Money moves between sectors as the economy shifts: banks with interest-rate expectations, IT with the US economy and the rupee, metals with global commodity prices, FMCG and pharma as "defensives" in nervous markets. Checking 3M vs 1Y relative performance shows which sectors are gaining or losing favour.</div>
+  <div class="tip"><b>Read the overlay like this:</b> a company line above the black industry line is a leader inside its sector. Below it, it's lagging peers, which is a question worth asking (company problem, or just a cheaper laggard?).</div>
+  <details><summary>Advanced: why equal-weighted differs from official sector indices</summary>
+    Official NSE sector indices (e.g. Nifty IT) are weighted by market value, so two or three giants dominate them. The equal-weighted view reveals "breadth inside the sector": if the official index rises but the equal-weighted one falls, only the giants are rising. Each stock's daily return is clipped at ±40% inside the index so one unadjusted event can't distort it.
+  </details>
+</section>
+
+<section class="topic" data-level="int" data-group="Explainer" id="explainer">
+  <h2>The "Why?" explainer: how an explanation is built <span class="pill int">Intermediate</span> <span class="pill adv">Advanced</span></h2>
+  <p class="lede">What happens when you click <b>Explain this move</b>, step by step (you see these steps live).</p>
+  <ol class="steps">
+    <li><b>Collected evidence</b>: filings and headlines linked to the company from the last ~10 days, industry and market effects, volume, and RBI releases.</li>
+    <li><b>Checked news relevance</b>: the AI reads each headline and says whether it is really about this company, and whether it is positive or negative for it.</li>
+    <li><b>Drafted explanation</b>: the AI writes a short summary. Every claim must cite evidence IDs like E2.</li>
+    <li><b>Verified citations and numbers</b>: code checks every cited ID exists, every number appears in the evidence, and there is no advice wording or claim of proven cause. If it fails, the AI gets one retry with the problems listed.</li>
+    <li><b>Saved report</b>, or <b>Built rule-based report</b> if there was no usable news or the AI failed twice.</li>
+  </ol>
+  <h3>Evidence scores (0 to 1), computed by rules, never by the AI</h3>
+  <p style="text-align:center" class="mono">score = source weight × timing fit × stance agreement</p>
+  <div class="grid3">
+    <div class="box"><h4>Source weight</h4>
+      NSE filing, high impact (results, board outcome, orders, deals, ratings…): <b>1.0</b><br>
+      NSE filing, general: <b>0.6</b><br>
+      NSE filing, routine (investor meet, postal ballot…): <b>0.2</b><br>
+      News headline: <b>0.5</b><br>RBI release: <b>0.2</b></div>
+    <div class="box"><h4>Timing fit</h4>
+      Affects this session: <b>1.0</b><br>Previous session: <b>0.6</b><br>Two sessions before: <b>0.3</b></div>
+    <div class="box"><h4>Stance agreement</h4>
+      Matches the move's direction: <b>1.0</b><br>Neutral or unclear: <b>0.7</b><br>Opposite direction: <b>0.3</b><br>Not about this company: <b>0</b></div>
+  </div>
+  <div class="lab">
+    <div class="title">🧪 Lab: score a piece of evidence</div>
+    <div class="grid3">
+      <div><label>Source</label><select id="ev-src">
+        <option value="1">NSE filing: results / deal / order (1.0)</option><option value="0.6">NSE filing: general update (0.6)</option>
+        <option value="0.2">NSE filing: routine (0.2)</option><option value="0.5" selected>News headline (0.5)</option><option value="0.2">RBI release (0.2)</option></select></div>
+      <div><label>Timing</label><select id="ev-time"><option value="1">This session (1.0)</option><option value="0.6">Previous session (0.6)</option><option value="0.3">Two sessions before (0.3)</option></select></div>
+      <div><label>Stance vs move</label><select id="ev-stance"><option value="1">Agrees (1.0)</option><option value="0.7">Neutral / unclear (0.7)</option><option value="0.3">Opposite (0.3)</option><option value="0">Not relevant (0)</option></select></div>
+    </div>
+    <div class="out" id="ev-out"></div>
+  </div>
+  <table>
+    <tr><th>Badge</th><th>Score</th><th>Meaning</th></tr>
+    <tr><td><span class="pill" style="background:#d1fae5;color:#065f46">strong</span></td><td>≥ 0.70</td><td>Credible, well-timed, aligned with the move.</td></tr>
+    <tr><td><span class="pill" style="background:#fef3c7;color:#92400e">moderate</span></td><td>0.40 – 0.69</td><td>Plausible contributor.</td></tr>
+    <tr><td><span class="pill" style="background:#f1f5f9;color:#475569">weak</span></td><td>&lt; 0.40</td><td>Background context, probably not the driver.</td></tr>
+  </table>
+  <p>Structural evidence is scored too: <b>industry</b> = share of the abnormal move explained by peers (if same direction), <b>market</b> = share of the move explained by beta × market, <b>volume</b> = 0.5 if ≥ 2× normal else 0.3 (volume confirms a move, it never explains it).</p>
+  <h3>Badges at the top of a report</h3>
+  <ul>
+    <li><span class="pill" style="background:#d1fae5;color:#065f46">verified AI draft</span>: AI text that passed every check.</li>
+    <li><span class="pill" style="background:#f1f5f9;color:#475569">rule-based</span>: built by code without an AI narrative. Equally trustworthy, less fluent.</li>
+    <li><b>"No identifiable catalyst"</b>: a valid, honest answer. Many real moves have no public trigger (fund flows, rumours, technical selling).</li>
+  </ul>
+  <div class="warn"><b>Correlation is not causation.</b> A filing published before a fall doesn't prove it caused the fall. MarketPulse writes "coincided with" or "may have contributed" on purpose, and lists alternatives and caveats.</div>
+</section>
+
+<section class="topic" data-level="adv" data-group="Explainer" id="timing">
+  <h2>Session timing: when can news affect a price? <span class="pill adv">Advanced</span></h2>
+  <p class="lede">News published at 17:16 can't explain a move that happened at 11:00 the same day.</p>
+  <table>
+    <tr><th>Published (IST)</th><th>Counts for</th></tr>
+    <tr><td>Before 09:15 on a trading day</td><td>That day's session ("before this session")</td></tr>
+    <tr><td>09:15 – 15:30</td><td>That day, but <b>exact timing unresolved</b>: without intraday data we can't tell if it came before or after the move</td></tr>
+    <tr><td>After 15:30</td><td>The <b>next</b> trading session</td></tr>
+    <tr><td>Weekend / holiday</td><td>The next trading session</td></tr>
+  </table>
+  <div class="lab">
+    <div class="title">🧪 Lab: which session does this news belong to?</div>
+    <div class="grid3">
+      <div><label>Day published</label><select id="t-day"><option value="0">Monday (trading day)</option><option value="4" selected>Friday (trading day)</option><option value="5">Saturday</option><option value="h">A market holiday</option></select></div>
+      <div><label>Time (IST)</label><input type="time" id="t-time" value="17:16"></div>
+      <div></div>
+    </div>
+    <div class="out" id="t-out"></div>
+  </div>
+  <div class="real"><b>Real world:</b> companies often release results and big announcements after market hours. The reaction comes at the next open, which is why gaps at 09:15 are common on results days.</div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Other pages" id="brief-chat">
+  <h2>Daily brief, AI summary and research chat <span class="pill beg">Beginner</span></h2>
+  <h3>Daily brief (overview, right side)</h3>
+  <p>A fixed-format summary computed from the data: indices, breadth, VIX, strongest and weakest industry, and the movers. Always available, no AI needed.</p>
+  <h3>✦ AI summary</h3>
+  <p>Hover the chip for a plain-English paragraph written by your chosen AI model. It is checked like explanations: if it contains a number that isn't in the data, it is rejected and retried. ↻ rewrites it.</p>
+  <h3>Research chat</h3>
+  <p>Ask about the latest session, a stock's performance, or recent filings. The app first pulls the facts for the companies you mention from the database, then the AI answers <b>only from those facts</b>.</p>
+  <div class="grid2">
+    <div class="box"><h4 class="up">Good questions</h4>"How did the market close?"<br>"How has Infosys done over 3 months?"<br>"Any recent filings from HDFC Bank?"<br>"Why did Tata Steel fall today?"</div>
+    <div class="box"><h4 class="down">Refused by design</h4>"Should I buy TCS?"<br>"What's the target price?"<br>"Will Nifty go up tomorrow?"<br>(No advice, targets or predictions.)</div>
+  </div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Other pages" id="settings">
+  <h2>Settings: choosing your AI and running data jobs <span class="pill beg">Beginner</span></h2>
+  <h3>Which model does what</h3>
+  <table>
+    <tr><th>Task</th><th>Needs</th><th>Suggestion</th></tr>
+    <tr><td>Default</td><td>Used when a task has no own model</td><td>A fast OpenRouter model</td></tr>
+    <tr><td>News relevance</td><td>Short yes/no classification</td><td>Local Ollama is fine</td></tr>
+    <tr><td>Explanations</td><td>Careful, citation-following writing</td><td>The strongest model you have</td></tr>
+    <tr><td>Research chat / brief</td><td>Fluent summaries</td><td>Fast model</td></tr>
+  </table>
+  <p><b>★</b> marks free models. <b>Test</b> reports latency and whether the model returns valid structured output; if it doesn't, explanations fall back to rule-based reports more often.</p>
+  <h3>Data jobs</h3>
+  <table>
+    <tr><th>Job</th><th>Runs automatically</th><th>What it does</th></tr>
+    <tr><td>News</td><td>Every 5 minutes</td><td>NSE filings, RBI, ET, Business Standard, Mint, BusinessLine headlines</td></tr>
+    <tr><td>End-of-day</td><td>Weekdays 18:10, 19:10, 20:10, 22:10 IST</td><td>Final prices, breadth, VIX, then detects movers. Safe to repeat.</td></tr>
+    <tr><td>Load full history</td><td>Manual</td><td>Fetches older history (only what's missing)</td></tr>
+  </table>
+</section>
+
+<section class="topic" data-level="int" data-group="Other pages" id="newtools">
+  <h2>Watchlist, live data, portfolio, event history <span class="pill int">Intermediate</span></h2>
+  <p class="lede">The newer pages, and how to read their numbers.</p>
+  <h3>Live now and intraday timing</h3>
+  <p>During market hours MarketPulse stores a delayed (1–3 min) price for every Nifty 500 stock every 5 minutes. The overview shows
+    a <b>Live now</b> card, and stock pages show today's path. The bigger win is in explanations: when a filing lands at 11:00, the
+    explainer checks how much of the day's move had already happened by then.</p>
+  <table>
+    <tr><th>Timing label</th><th>Meaning</th><th>Effect on score</th></tr>
+    <tr><td>published before most of the move</td><td>Less than half the move had happened when it came out</td><td>Full weight: plausible trigger</td></tr>
+    <tr><td>published after most of the move</td><td>The price had already moved</td><td>× 0.3: probably a reaction, not the cause</td></tr>
+    <tr><td>timing unresolved</td><td>No snapshots for that time</td><td>Full weight, with a caveat</td></tr>
+  </table>
+  <h3>Watchlist alerts</h3>
+  <p>Add stocks you follow (★ Watch on a stock page). You get a Telegram or email message when one makes an <b>abnormal move</b>
+    (with its top evidence), files something <b>important</b> with NSE (results, deals, orders, ratings), or crosses your
+    <b>intraday threshold</b>. Each alert is sent once.</p>
+  <h3>Portfolio X-ray</h3>
+  <table>
+    <tr><th>Metric</th><th>How it's computed</th><th>How to read it</th></tr>
+    <tr><td>Volatility</td><td>Standard deviation of daily returns × √248</td><td>~15–20% is typical for a diversified Indian equity basket; 30%+ is a bumpy ride</td></tr>
+    <tr><td>Max drawdown</td><td>Worst fall from a peak in the last year</td><td>The pain you'd have sat through</td></tr>
+    <tr><td>Beta</td><td>Sensitivity to the Nifty 500</td><td>0.8 = moves less than the market; 1.2 = more</td></tr>
+    <tr><td>Effective stocks</td><td>1 ÷ Σ(weight²)</td><td>10 equal holdings = 10. Ten holdings with one at 60% ≈ 2.6: you're less diversified than you think</td></tr>
+    <tr><td>Industry exposure</td><td>Sum of weights per NSE industry</td><td>Over 40% in one industry means one sector event moves most of your money</td></tr>
+  </table>
+  <div class="tip">The X-ray applies today's weights to the past year: it shows what <em>this basket</em> did, not your actual trading history.</div>
+  <h3>Event history (stock page)</h3>
+  <p>Every abnormal move the stock has had since 2022, how often that happens versus the typical Nifty 500 stock, and what the
+    price did <b>1, 5 and 20 sessions later</b> on average, separately for unusual rises and falls. "Kept going" is the share of
+    events where the price moved further the same way over 20 sessions.</p>
+  <div class="real"><b>Real world:</b> some stocks tend to keep drifting after big news ("momentum"), others snap back ("overreaction").
+    This shows which pattern a stock has shown in the past. It's a description of history, not a prediction, and small counts (under ~10 events) are noise.</div>
+  <h3>MCP server</h3>
+  <p>The <b>MCP server</b> (Settings) lets Claude or ChatGPT query MarketPulse directly once it is deployed at a public URL.</p>
+</section>
+
+<section class="topic" data-level="int" data-group="Limits & practice" id="limits">
+  <h2>Limits you must keep in mind <span class="pill int">Intermediate</span></h2>
+  <table>
+    <tr><th>Limit</th><th>Effect</th></tr>
+    <tr><td>Stock history starts Aug–Nov 2021, and <b>NSE's archive is missing most of 2023</b></td><td>3Y and 5Y returns bridge the hole (measured from the last stored price before it). Charts show a jump across 2023. Hover a row in "Return vs Nifty 500" to see the exact start date used.</td></tr>
+    <tr><td><b>NSE's Nifty 500 index history only starts Oct 2024</b></td><td>3Y/5Y "vs Nifty 500" figures show "–". On industry pages the blue line starts in Oct 2024 at the industry line's level, so you compare from that point on.</td></tr>
+    <tr><td>End-of-day + 1–3 min delayed data, no intraday history</td><td>Timing of in-session news vs price is "unresolved".</td></tr>
+    <tr><td>Free RSS feeds keep only 1–3 days</td><td>Explanations are richest for moves since the collector started running.</td></tr>
+    <tr><td>Universe = Nifty 500</td><td>Smaller companies aren't scored.</td></tr>
+    <tr><td>Headlines only (no full articles)</td><td>Relevance is judged from the headline text.</td></tr>
+    <tr><td>Equal-weighted industries use today's members</td><td>Companies that left the index in the past aren't included (survivorship bias).</td></tr>
+  </table>
+  <div class="warn"><b>Not investment advice.</b> MarketPulse explains what happened using public data. It does not predict, and NSE's terms allow this data for informational, non-commercial use only.</div>
+</section>
+
+<section class="topic" data-level="int" data-group="Limits & practice" id="playbook">
+  <h2>Playbook: using MarketPulse effectively <span class="pill int">Intermediate</span> <span class="pill adv">Advanced</span></h2>
+  <h3>The 10-minute evening routine</h3>
+  <ol class="steps">
+    <li>Top cards: index direction, then <b>A/D</b> (broad or narrow?), then <b>VIX</b> (calm or nervous?).</li>
+    <li>Industries list: which 2 led, which 2 lagged. Click the leader and check whether its 3M relative performance is rising (a rotation) or it was just one day.</li>
+    <li>Abnormal movers: sort mentally by <b>stock-specific %</b> and <b>volume</b>. Open "Why?" for the top 2 or 3.</li>
+    <li>In each explanation, trust <span class="pill" style="background:#d1fae5;color:#065f46">strong</span> NSE filings first, headlines second, and note the caveats.</li>
+    <li>For anything interesting, open the stock page: is the move with or against its 50/200-day trend? Near a 52-week high or low?</li>
+  </ol>
+  <h3>Reading combinations</h3>
+  <table>
+    <tr><th>You see</th><th>Likely story</th></tr>
+    <tr><td>Big stock-specific move, z &gt; 4, volume &gt; 10×, strong NSE filing</td><td>Fundamental news re-priced the company (results, deal, order, regulatory action).</td></tr>
+    <tr><td>Big move but large industry part</td><td>Sector event: check the industry page and peers.</td></tr>
+    <tr><td>High z, low volume ratio</td><td>Excluded by design: thin trading, may reverse.</td></tr>
+    <tr><td>Breakout to 52-week high + above both SMAs + high volume</td><td>Strong momentum with participation.</td></tr>
+    <tr><td>Fall below SMA 200 on heavy volume</td><td>Long-term trend under pressure.</td></tr>
+    <tr><td>Index up, A/D &lt; 1, VIX rising</td><td>Narrow, nervous rally.</td></tr>
+    <tr><td>"No identifiable catalyst"</td><td>Flows, rumours, technical selling, or news the feeds didn't capture. Treat with caution.</td></tr>
+  </table>
+  <h3>Common mistakes</h3>
+  <ul>
+    <li>Treating the explanation as proof of cause. It's evidence, ranked.</li>
+    <li>Ignoring volume. Price moves without volume are the least reliable.</li>
+    <li>Comparing raw % moves across stocks with very different volatility. Use z.</li>
+    <li>Reading a single day as a trend. Check 1M and 3M on the stock or industry page.</li>
+  </ul>
+</section>
+
+<section class="topic" data-level="beg" data-group="Reference" id="glossary">
+  <h2>Glossary <span class="pill beg">All levels</span></h2>
+  <input class="glossary-search" id="g-search" placeholder="Search a term… (e.g. beta, VIX, drawdown)" aria-label="Search glossary">
+  <div id="g-list"></div>
+</section>
+
+<section class="topic" data-level="beg" data-group="Reference" id="quiz">
+  <h2>Check yourself <span class="pill beg">All levels</span></h2>
+  <p class="lede">Score: <b id="q-score">0</b> / <span id="q-total"></span></p>
+  <div id="q-list"></div>
+</section>
+
+<footer>MarketPulse AI field guide · formulas match the app's code (Backend/app/analytics.py and agents.py) · Educational, not investment advice.</footer>
+</main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 2) => (x >= 0 ? "+" : "") + x.toFixed(d) + "%";
+const cls = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
+
+/* ---------- table of contents, level filter, scroll progress ---------- */
+const sections = [...document.querySelectorAll("section.topic")];
+const toc = $("toc");
+let lastGroup = "";
+const levelColor = { beg: "var(--beg)", int: "var(--int)", adv: "var(--adv)" };
+sections.forEach((s) => {
+  if (s.dataset.group !== lastGroup) {
+    lastGroup = s.dataset.group;
+    toc.insertAdjacentHTML("beforeend", `<div class="group">${lastGroup}</div>`);
+  }
+  const title = s.querySelector("h2").childNodes[0].textContent.trim();
+  toc.insertAdjacentHTML("beforeend",
+    `<a href="#${s.id}" data-for="${s.id}"><span class="dot" style="background:${levelColor[s.dataset.level]}"></span>${title}</a>`);
+});
+document.querySelectorAll(".levels button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".levels button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  const lv = b.dataset.level;
+  sections.forEach((s) => {
+    const tags = [...s.querySelectorAll("h2 .pill")].map((p) => p.className);
+    const show = lv === "all" || tags.some((t) => t.includes(lv)) || s.dataset.group === "Reference";
+    s.classList.toggle("hidden", !show);
+    toc.querySelector(`[data-for="${s.id}"]`).style.display = show ? "" : "none";
+  });
+}));
+toc.addEventListener("click", () => $("side").classList.remove("open"));
+const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
+  if (e.isIntersecting) {
+    toc.querySelectorAll("a").forEach((a) => a.classList.toggle("active", a.dataset.for === e.target.id));
+  }
+}), { rootMargin: "-30% 0px -60% 0px" });
+sections.forEach((s) => spy.observe(s));
+addEventListener("scroll", () => {
+  const h = document.documentElement;
+  $("readbar").style.transform = `scaleX(${h.scrollTop / (h.scrollHeight - h.clientHeight)})`;
+});
+
+/* ---------- lab: split trap ---------- */
+function splitLab() {
+  const prev = +$("r-prev").value, close = +$("r-close").value, f = +$("r-ca").value;
+  const raw = (close / prev - 1) * 100, adj = (close / (prev * f) - 1) * 100;
+  $("r-out").innerHTML = `Naive return: <span class="big ${cls(raw)}">${fmt(raw)}</span><br>
+    Adjusted return (what you actually earned): <span class="big ${cls(adj)}">${fmt(adj)}</span>
+    ${f < 1 ? `<br><small>Adjusted previous close = ₹${prev} × ${f} = ₹${(prev * f).toFixed(2)}</small>` : ""}`;
+}
+["r-prev", "r-close", "r-ca"].forEach((id) => $(id).addEventListener("input", splitLab));
+splitLab();
+
+/* ---------- lab: is it an event ---------- */
+function eventLab() {
+  const r = +$("e-ret").value, z = +$("e-z").value, v = +$("e-v").value;
+  $("e-ret-v").textContent = fmt(r, 1); $("e-z-v").textContent = z.toFixed(1); $("e-v-v").textContent = v.toFixed(1) + "×";
+  const checks = [
+    [Math.abs(z) >= 2.5, `|z| ${Math.abs(z).toFixed(1)} ≥ 2.5`],
+    [Math.abs(r) >= 2, `|move| ${Math.abs(r).toFixed(1)}% ≥ 2%`],
+    [v >= 1.5, `volume ${v.toFixed(1)}× ≥ 1.5×`],
+  ];
+  const ok = checks.every((c) => c[0]);
+  $("e-out").innerHTML = checks.map(([p, t]) => `${p ? "✅" : "❌"} ${t}`).join("<br>") +
+    `<div class="big ${ok ? "up" : "down"}" style="margin-top:6px">${ok ? "Listed as an abnormal mover" : "Not listed"}</div>`;
+}
+["e-ret", "e-z", "e-v"].forEach((id) => $(id).addEventListener("input", eventLab));
+eventLab();
+
+/* ---------- lab: z-score with bell curve ---------- */
+const erf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+function zLab() {
+  const a = +$("z-a").value, s = +$("z-s").value, z = a / s;
+  $("z-a-v").textContent = fmt(a, 1); $("z-s-v").textContent = s.toFixed(1) + "%";
+  const p = 1 - erf(Math.abs(z) / Math.SQRT2);           // two-sided probability
+  const oneIn = p > 0 ? Math.round(1 / p) : Infinity;
+  const word = Math.abs(z) >= 5 ? "extreme" : Math.abs(z) >= 3 ? "rare" : Math.abs(z) >= 2.5 ? "abnormal (flagged)" : Math.abs(z) >= 2 ? "noticeable" : "ordinary";
+  $("z-out").innerHTML = `z = ${a.toFixed(1)} ÷ ${s.toFixed(1)} = <span class="big ${cls(z)}">${z.toFixed(2)}</span><br>
+    This is <b>${word}</b>. By pure chance a day at least this extreme happens about <b>1 in ${oneIn > 1e6 ? "1,000,000+" : oneIn.toLocaleString()}</b> days.`;
+  const svg = $("z-svg"), W = 600, H = 180, X = (v) => 300 + v * 60, Y = (v) => 160 - v * 330;
+  let path = "", fill = "";
+  for (let v = -5; v <= 5; v += 0.05) {
+    const y = Math.exp(-v * v / 2) / Math.sqrt(2 * Math.PI);
+    path += `${v === -5 ? "M" : "L"}${X(v)},${Y(y)} `;
+    if (Math.abs(v) >= Math.abs(z)) fill += `<line x1="${X(v)}" y1="160" x2="${X(v)}" y2="${Y(y)}" stroke="#fda4af" stroke-width="3"/>`;
+  }
+  const zc = Math.max(-5, Math.min(5, z));
+  svg.innerHTML = `${fill}<path d="${path}" fill="none" stroke="#4f46e5" stroke-width="2"/>
+    <line x1="0" y1="160" x2="${W}" y2="160" stroke="#cbd5e1"/>
+    ${[-4, -2.5, 0, 2.5, 4].map((t) => `<text x="${X(t)}" y="176" text-anchor="middle" font-size="11" fill="#64748b">${t}</text>`).join("")}
+    <line x1="${X(-2.5)}" y1="20" x2="${X(-2.5)}" y2="160" stroke="#f59e0b" stroke-dasharray="4"/><line x1="${X(2.5)}" y1="20" x2="${X(2.5)}" y2="160" stroke="#f59e0b" stroke-dasharray="4"/>
+    <line x1="${X(zc)}" y1="10" x2="${X(zc)}" y2="160" stroke="${z >= 0 ? "#059669" : "#e11d48"}" stroke-width="3"/>
+    <text x="${X(zc)}" y="12" text-anchor="middle" font-size="12" font-weight="700">today (z ${z.toFixed(1)})</text>
+    <text x="${X(2.5) + 4}" y="32" font-size="10" fill="#b45309">threshold</text>`;
+}
+["z-a", "z-s"].forEach((id) => $(id).addEventListener("input", zLab));
+zLab();
+
+/* ---------- lab: decomposition ---------- */
+function decompLab() {
+  const r = +$("d-r").value, m = +$("d-m").value, b = +$("d-b").value, s = +$("d-s").value;
+  $("d-r-v").textContent = fmt(r, 1); $("d-m-v").textContent = fmt(m); $("d-b-v").textContent = b.toFixed(2); $("d-s-v").textContent = fmt(s);
+  const mkt = b * m, abn = r - mkt, idio = abn - s;
+  $("d-out").innerHTML = `Market part = ${b.toFixed(2)} × ${fmt(m)} = <b class="${cls(mkt)}">${fmt(mkt)}</b><br>
+    Abnormal = ${fmt(r, 1)} − (${fmt(mkt)}) = <b class="${cls(abn)}">${fmt(abn)}</b><br>
+    Industry part = <b class="${cls(s)}">${fmt(s)}</b><br>
+    Stock-specific = <span class="big ${cls(idio)}">${fmt(idio)}</span>`;
+  const tot = Math.abs(mkt) + Math.abs(s) + Math.abs(idio) || 1;
+  const seg = (v, c, l) => `<span style="width:${100 * Math.abs(v) / tot}%;background:${c}" title="${l} ${fmt(v)}">${Math.abs(v) / tot > .12 ? l : ""}</span>`;
+  $("d-bar").innerHTML = seg(mkt, "#64748b", "Market") + seg(s, "#2563eb", "Industry") + seg(idio, "#9333ea", "Stock");
+}
+["d-r", "d-m", "d-b", "d-s"].forEach((id) => $(id).addEventListener("input", decompLab));
+decompLab();
+
+/* ---------- candle hover ---------- */
+document.querySelectorAll(".cpart").forEach((g) => {
+  g.style.cursor = "help";
+  const show = () => { $("candle-out").textContent = g.dataset.t; };
+  g.addEventListener("mouseenter", show); g.addEventListener("click", show);
+});
+
+/* ---------- lab: SMA on a simulated stock ---------- */
+let smaSeed = 7;
+function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+function series(n, seed) {
+  const r = rng(seed); const out = [100]; let drift = 0.0006;
+  for (let i = 1; i < n; i++) {
+    if (i % 120 === 0) drift = (r() - 0.45) * 0.004;
+    const g = (r() + r() + r() - 1.5) * 0.025;
+    out.push(out[i - 1] * (1 + drift + g));
+  }
+  return out;
+}
+function smaOf(p, n) { const o = []; let s = 0; p.forEach((v, i) => { s += v; if (i >= n) s -= p[i - n]; o.push(i >= n - 1 ? s / n : null); }); return o; }
+function setupCanvas(c) { const dpr = devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute("height"); c.width = w * dpr; c.height = h * dpr; c.style.height = h + "px"; const x = c.getContext("2d"); x.scale(dpr, dpr); return [x, w, h]; }
+function line(x, pts, X, Y, color, width) { x.beginPath(); x.strokeStyle = color; x.lineWidth = width; let st = false; pts.forEach((v, i) => { if (v == null) return; st ? x.lineTo(X(i), Y(v)) : x.moveTo(X(i), Y(v)); st = true; }); x.stroke(); }
+function drawSMA() {
+  const a = +$("s-a").value, b = Math.max(+$("s-b").value, a + 5);
+  $("s-a-v").textContent = a; $("s-b-v").textContent = b;
+  const p = series(500, smaSeed), sa = smaOf(p, a), sb = smaOf(p, b);
+  const [x, w, h] = setupCanvas($("sma-canvas"));
+  const lo = Math.min(...p) * 0.97, hi = Math.max(...p) * 1.03;
+  const X = (i) => 10 + i * (w - 20) / (p.length - 1), Y = (v) => h - 12 - (v - lo) / (hi - lo) * (h - 24);
+  x.clearRect(0, 0, w, h);
+  line(x, p, X, Y, "#0f172a", 1.2); line(x, sa, X, Y, "#2563eb", 2); line(x, sb, X, Y, "#9333ea", 2);
+  for (let i = 1; i < p.length; i++) {
+    if (sa[i - 1] == null || sb[i - 1] == null) continue;
+    const before = sa[i - 1] - sb[i - 1], now = sa[i] - sb[i];
+    if (before <= 0 && now > 0 || before >= 0 && now < 0) {
+      x.fillStyle = now > 0 ? "#059669" : "#e11d48"; x.font = "16px sans-serif"; x.textAlign = "center";
+      x.fillText(now > 0 ? "▲" : "▼", X(i), now > 0 ? Y(sa[i]) + 20 : Y(sa[i]) - 8);
+    }
+  }
+}
+["s-a", "s-b"].forEach((id) => $(id).addEventListener("input", drawSMA));
+
+/* ---------- lab: drawdown ---------- */
+function drawDD() {
+  const n = 250, A = [100], B = [100];
+  for (let i = 1; i < n; i++) {
+    A.push(100 * Math.pow(1.2, i / (n - 1)) * (1 + 0.01 * Math.sin(i / 9)));
+    B.push(100 * Math.pow(1.2, i / (n - 1)) * (1 - 0.42 * Math.sin(Math.PI * i / (n - 1)) ** 2));
+  }
+  const dd = (s) => { let pk = s[0], m = 0; s.forEach((v) => { pk = Math.max(pk, v); m = Math.min(m, v / pk - 1); }); return m * 100; };
+  const [x, w, h] = setupCanvas($("dd-canvas"));
+  const all = A.concat(B), lo = Math.min(...all) * .95, hi = Math.max(...all) * 1.05;
+  const X = (i) => 10 + i * (w - 20) / (n - 1), Y = (v) => h - 10 - (v - lo) / (hi - lo) * (h - 20);
+  x.clearRect(0, 0, w, h); x.setLineDash([4, 4]); line(x, [100, 100], (i) => i ? w : 0, Y, "#cbd5e1", 1); x.setLineDash([]);
+  line(x, A, X, Y, "#2563eb", 2); line(x, B, X, Y, "#e11d48", 2);
+  $("dd-out").innerHTML = `<span style="color:#2563eb">■ Stock A</span>: return <b>+20%</b>, max drawdown <b>${dd(A).toFixed(1)}%</b> &nbsp;·&nbsp;
+    <span style="color:#e11d48">■ Stock B</span>: return <b>+20%</b>, max drawdown <b class="down">${dd(B).toFixed(1)}%</b><br><small>Same end result. B put its holders through a ~40% fall first.</small>`;
+}
+
+/* ---------- lab: evidence score ---------- */
+function evLab() {
+  const s = +$("ev-src").value, t = +$("ev-time").value, st = +$("ev-stance").value, sc = s * t * st;
+  const lbl = sc >= 0.7 ? ["strong", "#d1fae5", "#065f46"] : sc >= 0.4 ? ["moderate", "#fef3c7", "#92400e"] : ["weak", "#f1f5f9", "#475569"];
+  $("ev-out").innerHTML = `${s} × ${t} × ${st} = <span class="big">${sc.toFixed(2)}</span> <span class="pill" style="background:${lbl[1]};color:${lbl[2]}">${lbl[0]}</span>
+    ${sc < 0.25 ? "<br><small>Below 0.25 a filing or headline isn't enough for the AI to draft from; a rule-based report is used.</small>" : ""}`;
+}
+["ev-src", "ev-time", "ev-stance"].forEach((id) => $(id).addEventListener("input", evLab));
+evLab();
+
+/* ---------- lab: session timing ---------- */
+function timeLab() {
+  const d = $("t-day").value, [hh, mm] = $("t-time").value.split(":").map(Number), mins = hh * 60 + mm;
+  const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  let msg;
+  if (d === "5") msg = "Weekend → affects <b>Monday's</b> session (the next trading day).";
+  else if (d === "h") msg = "Holiday → affects the <b>next trading day</b>.";
+  else {
+    const day = names[+d], next = +d === 4 ? "Monday" : names[+d + 1];
+    if (mins < 555) msg = `Before the 09:15 open → affects <b>${day}'s</b> session. Timing: "before this session" (full weight).`;
+    else if (mins < 930) msg = `During market hours → counts for <b>${day}</b>, but <b>timing unresolved</b>: it may have come after the move.`;
+    else msg = `After the 15:30 close → affects <b>${next}'s</b> session, not ${day}'s.`;
+  }
+  $("t-out").innerHTML = msg;
+}
+["t-day", "t-time"].forEach((id) => $(id).addEventListener("input", timeLab));
+timeLab();
+
+/* ---------- glossary ---------- */
+const GLOSSARY = [
+  ["A/D ratio", "Advances ÷ declines. Above 1: more stocks rose than fell."],
+  ["Abnormal return", "Actual return minus what the market explains (beta × market return)."],
+  ["Adjustment factor", "NSE's multiplier for pre-event prices after a split or bonus (1:1 bonus = 0.5)."],
+  ["Beta", "Typical move of a stock for a 1% market move. Estimated from 60 prior sessions."],
+  ["Benchmark", "The reference index: Nifty 500 in MarketPulse."],
+  ["Bhavcopy", "NSE's official end-of-day price file."],
+  ["Bonus issue", "Free extra shares to holders; price adjusts down proportionally."],
+  ["Breadth", "How many stocks participate in a move (advances vs declines)."],
+  ["Candlestick", "Daily bar showing open, high, low and close."],
+  ["Corporate action", "Company event affecting shares: dividend, split, bonus, buyback."],
+  ["Death cross", "Short moving average crosses below the long one: trend weakening."],
+  ["Drawdown (max)", "Largest fall from a previous peak during a period."],
+  ["Effective stocks", "1 ÷ sum of squared weights: how many equal holdings your portfolio behaves like."],
+  ["Volatility (annualised)", "Standard deviation of daily returns × √248. Higher = bumpier."],
+  ["Equal-weighted index", "Average of member returns, each stock counted equally."],
+  ["Evidence score", "Source weight × timing fit × stance agreement, from 0 to 1."],
+  ["Ex-date", "Date the price starts trading without the dividend/bonus/split benefit."],
+  ["Golden cross", "Short moving average crosses above the long one: trend strengthening."],
+  ["Gap", "Day opens far from the previous close, usually after overnight news."],
+  ["India VIX", "Expected 30-day market volatility from option prices. Fear gauge."],
+  ["Industry part", "Average abnormal return of a stock's industry peers that day."],
+  ["Liquidity", "How easily a stock trades without moving its price. Higher volume = more liquid."],
+  ["Market part", "Beta × benchmark return: the move the market explains."],
+  ["Median", "Middle value; unlike the average, one spike doesn't distort it."],
+  ["MCP", "Model Context Protocol: the standard NSE uses to serve data to AI apps."],
+  ["Nifty 50 / 500", "Indices of NSE's 50 / ~500 largest companies."],
+  ["OHLCV", "Open, high, low, close, volume."],
+  ["Outperform", "Return higher than the benchmark over the same period."],
+  ["Previous close", "Yesterday's closing price; the base for today's % change."],
+  ["Provisional bar", "Intraday, delayed data that will be replaced by the final end-of-day bar."],
+  ["Rebased to 100", "All lines start at 100 so different prices can be compared."],
+  ["Relative performance", "Industry or stock return minus benchmark return."],
+  ["Sector rotation", "Money shifting between sectors as economic expectations change."],
+  ["Session", "One trading day, 09:15 to 15:30 IST."],
+  ["SMA", "Simple moving average: average close over the last N days."],
+  ["Split", "One share divided into several; price divides by the same ratio."],
+  ["Stance", "Whether news is positive or negative for the company."],
+  ["Standard deviation", "Typical size of deviation from the average: the stock's normal wobble."],
+  ["Stock-specific part", "What's left after removing market and industry parts: company news."],
+  ["Support / resistance", "Price zones where buying (support) or selling (resistance) repeatedly appears."],
+  ["Survivorship bias", "Using only today's index members, ignoring past members that dropped out."],
+  ["Universe", "The set of stocks analysed: the Nifty 500."],
+  ["Verifier", "Code that rejects AI text with unknown citations, invented numbers or advice."],
+  ["Volume ratio", "Today's volume ÷ median volume of the previous 20 sessions."],
+  ["z-score", "Abnormal return ÷ the stock's typical daily abnormal move."],
+];
+function renderGlossary() {
+  const q = $("g-search").value.toLowerCase();
+  const hits = GLOSSARY.filter(([t, d]) => (t + " " + d).toLowerCase().includes(q));
+  $("g-list").innerHTML = hits.map(([t, d]) => `<div class="term"><b>${t}</b> ${d}</div>`).join("") || "<p>No match.</p>";
+}
+$("g-search").addEventListener("input", renderGlossary);
+renderGlossary();
+
+/* ---------- quiz ---------- */
+const QUIZ = [
+  ["Nifty 50 is up 1%, but the A/D ratio is 0.6. What does that suggest?",
+    ["Almost every stock rose", "A few large stocks lifted the index while most stocks fell", "The data is wrong"], 1,
+    "A/D below 1 means more decliners than advancers. The index rose because of a few heavyweights: a narrow rally."],
+  ["A stock fell 50% on its bonus ex-date (1:1). What did holders lose?",
+    ["50%", "Nothing, roughly: they own twice the shares at half the price", "25%"], 1,
+    "With adjustment factor 0.5, the adjusted return is about 0%. That's why MarketPulse adjusts."],
+  ["Stock A (normal wobble 0.8%) and stock B (normal wobble 3%) both rise 4% on a flat market. Which is more abnormal?",
+    ["A: z ≈ 5", "B: z ≈ 1.3", "They're equal"], 0,
+    "z divides by each stock's own normal move. 4 ÷ 0.8 = 5 versus 4 ÷ 3 ≈ 1.3."],
+  ["In the chart, what is the violet line?",
+    ["SMA 50", "SMA 200", "The Nifty 500"], 1, "Blue = 50-day average, violet = 200-day average."],
+  ["A stock moved −8% with a −6% industry part and −0.5% stock-specific part. Best reading?",
+    ["Company-specific bad news", "Mostly a sector-wide move", "Pure market crash"], 1,
+    "Most of the move is shared with industry peers. Look at the industry page, not company filings."],
+  ["A filing was published at 17:16 on Friday. Which session can it affect?",
+    ["Friday's", "Monday's", "Neither"], 1, "After the 15:30 close it belongs to the next trading session."],
+  ["An explanation says 'No identifiable catalyst'. That means…",
+    ["The system failed", "No credible public evidence matched the move; an honest answer", "The stock didn't move"], 1,
+    "Many moves come from flows or rumours. Saying so beats inventing a story."],
+  ["Why does MarketPulse require volume ≥ 1.5× for a mover?",
+    ["To filter moves with little participation that often reverse", "Because NSE requires it", "To make the list longer"], 0,
+    "Big moves on thin volume are less reliable."],
+  ["An evidence item: headline (0.5) × previous session (0.6) × agrees (1.0). Its strength?",
+    ["strong", "weak (0.30)", "moderate"], 1, "0.5 × 0.6 × 1.0 = 0.30, below 0.40, so weak."],
+  ["Industry index on the industry page is…",
+    ["Market-value weighted like Nifty IT", "Equal-weighted average of its Nifty 500 stocks", "The best stock in the industry"], 1,
+    "Each stock counts equally, showing what the typical stock in the sector did."],
+];
+let score = 0;
+$("q-total").textContent = QUIZ.length;
+$("q-list").innerHTML = QUIZ.map(([q, opts], i) => `<div class="quiz-q" data-i="${i}"><p>${i + 1}. ${q}</p>
+  ${opts.map((o, j) => `<button data-j="${j}">${o}</button>`).join("")}<div class="why"></div></div>`).join("");
+document.querySelectorAll(".quiz-q").forEach((box) => box.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn || box.dataset.done) return;
+  const [, , ans, why] = QUIZ[+box.dataset.i];
+  box.dataset.done = 1;
+  const j = +btn.dataset.j;
+  btn.classList.add(j === ans ? "right" : "wrong");
+  box.querySelectorAll("button")[ans].classList.add("right");
+  if (j === ans) $("q-score").textContent = ++score;
+  const w = box.querySelector(".why"); w.style.display = "block"; w.innerHTML = (j === ans ? "✅ " : "❌ ") + why;
+}));
+
+/* ---------- canvases: draw now and on resize ---------- */
+function drawAll() { drawSMA(); drawDD(); }
+addEventListener("resize", drawAll);
+drawAll();
+</script>
+</body>
+</html>

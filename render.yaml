@@ -1,0 +1,31 @@
+# Render blueprint for the MarketPulse AI backend (free plan, Singapore: close to India and the Neon database).
+# Render → New → Blueprint → pick this repo. Fill the "sync: false" values when Render asks for them.
+services:
+  - type: web
+    name: marketpulse-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: Backend
+    buildCommand: pip install uv && uv sync --frozen --no-dev
+    startCommand: uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.8
+      - key: DATABASE_URL            # Neon pooled URL, with postgresql+psycopg:// in front
+        sync: false
+      - key: APP_SECRET_KEY          # the value of Backend/.secret_key, so stored API keys still decrypt
+        sync: false
+      - key: FRONTEND_ORIGIN         # your Vercel URL, e.g. https://marketpulse-ai.vercel.app
+        sync: false
+      - key: ADMIN_TOKEN             # unlocks settings in the UI; Render generates a strong value
+        generateValue: true
+      - key: JOBS_TOKEN              # the external cron sends this; Render generates it
+        generateValue: true
+      - key: SCHEDULER_ENABLED       # the free plan sleeps, so jobs come from the external cron instead
+        value: "false"
+      - key: UNIVERSE
+        value: nifty500
+      - key: BACKFILL_MONTHS
+        value: "60"

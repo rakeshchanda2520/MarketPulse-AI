@@ -1,0 +1,22 @@
+# Local PostgreSQL for MarketPulse AI. Bound to localhost only.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: marketpulse-db
+    environment:
+      POSTGRES_USER: marketpulse
+      POSTGRES_PASSWORD: marketpulse
+      POSTGRES_DB: marketpulse
+    command: postgres -c shared_buffers=128MB -c max_connections=30   # small footprint for an 8 GB laptop
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketpulse"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

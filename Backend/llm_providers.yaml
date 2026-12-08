@@ -1,0 +1,47 @@
+# LLM provider presets. No secrets here: API keys are entered in the UI and stored encrypted.
+# Add a provider by adding an entry. type: ollama | openai_compat (any OpenAI-style /v1 endpoint).
+presets:
+  - id: ollama
+    name: Ollama (local)
+    type: ollama
+    base_url: http://127.0.0.1:11434
+    needs_key: false
+    docs: https://ollama.com/library
+
+  - id: openrouter
+    name: OpenRouter
+    type: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    needs_key: true
+    docs: https://openrouter.ai/models
+    headers:                     # optional attribution headers OpenRouter recommends
+      HTTP-Referer: http://localhost:3010
+      X-Title: MarketPulse AI
+
+  - id: groq
+    name: Groq
+    type: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    needs_key: true
+    docs: https://console.groq.com/docs/models
+
+  - id: openai
+    name: OpenAI
+    type: openai_compat
+    base_url: https://api.openai.com/v1
+    needs_key: true
+    docs: https://platform.openai.com/docs/models
+
+  - id: lmstudio
+    name: LM Studio (local)
+    type: openai_compat
+    base_url: http://127.0.0.1:1234/v1
+    needs_key: false
+    docs: https://lmstudio.ai
+
+  - id: custom
+    name: Custom (OpenAI-compatible)
+    type: openai_compat
+    base_url: ""
+    needs_key: false
+    docs: ""

@@ -1,0 +1,18 @@
+# Repo-wide ignores. Backend/ and Frontend/ each have their own .gitignore for stack-specific files.
+
+# Local Claude Code settings (launch.json is shared and stays tracked)
+.claude/settings.local.json
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+# Logs
+*.log

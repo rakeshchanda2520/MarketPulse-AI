@@ -1,0 +1,20 @@
+# Secrets: never commit. .env.example is the template and stays tracked.
+.env
+.env.*
+!.env.example
+.secret_key
+
+# Python environment and caches (uv.lock stays tracked for reproducible installs)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Test coverage and build output
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
